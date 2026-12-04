@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#120c3a"/>
+      <stop offset="0.35" stop-color="#4a1a6b"/>
+      <stop offset="0.6" stop-color="#c73a6a"/>
+      <stop offset="0.8" stop-color="#ff7a2a"/>
+      <stop offset="1" stop-color="#ffc861"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fffbe8"/>
+      <stop offset="0.35" stop-color="#ffe08a"/>
+      <stop offset="0.7" stop-color="#ff9a3c" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ff6a2a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1ea"/>
+      <stop offset="0.5" stop-color="#e4c8e6"/>
+      <stop offset="1" stop-color="#8e6ec2"/>
+    </linearGradient>
+    <linearGradient id="ski" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff4a1c"/>
+      <stop offset="1" stop-color="#ffc93a"/>
+    </linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b2d86"/>
+      <stop offset="1" stop-color="#b8456f"/>
+    </linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a1b66"/>
+      <stop offset="1" stop-color="#7a3a85"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="soft2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <!-- stars -->
+  <g fill="#fff" opacity="0.8">
+    <circle cx="120" cy="110" r="3"/><circle cx="260" cy="60" r="2.2"/><circle cx="430" cy="130" r="2.6"/>
+    <circle cx="620" cy="70" r="2"/><circle cx="800" cy="120" r="3"/><circle cx="930" cy="60" r="2.4"/>
+    <circle cx="70" cy="260" r="2"/><circle cx="960" cy="250" r="2.4"/><circle cx="520" cy="40" r="1.8"/>
+  </g>
+  <!-- sun -->
+  <circle cx="560" cy="520" r="420" fill="url(#sun)"/>
+  <circle cx="560" cy="520" r="170" fill="#fff0c4"/>
+  <circle cx="560" cy="520" r="170" fill="none" stroke="#ffd36b" stroke-width="6" opacity="0.6"/>
+  <!-- far ridge -->
+  <path d="M0 640 L120 540 L210 600 L330 470 L450 590 L560 520 L690 430 L800 540 L900 480 L1024 560 L1024 1024 L0 1024Z" fill="url(#far)"/>
+  <!-- mid ridge with rim light -->
+  <path d="M0 760 L140 660 L250 730 L380 620 L520 740 L640 650 L760 560 L880 660 L1024 600 L1024 1024 L0 1024Z" fill="url(#mid)"/>
+  <path d="M640 650 L760 560 L880 660 L1024 600" fill="none" stroke="#ffb15a" stroke-width="5" stroke-linejoin="round" opacity="0.9"/>
+  <path d="M250 730 L380 620 L520 740" fill="none" stroke="#ff9a4a" stroke-width="4" stroke-linejoin="round" opacity="0.7"/>
+
+  <!-- foreground slope and kicker -->
+  <path d="M0 860 L0 1024 L1024 1024 L1024 800 Q820 820 640 870 Q470 910 330 905 L330 1024 L0 1024Z" fill="#2a1450"/>
+  <path d="M0 880 Q150 880 300 840 Q360 820 400 790 L560 870 Q720 820 1024 790 L1024 1024 L0 1024Z" fill="url(#snow)"/>
+  <!-- kicker lip glow line -->
+  <path d="M60 905 Q230 900 400 790" fill="none" stroke="#ff5a1f" stroke-width="12" stroke-linecap="round"/>
+  <path d="M60 905 Q230 900 400 790" fill="none" stroke="#ffd36b" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- trajectory -->
+  <path d="M400 790 Q440 700 480 640" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="2 22" stroke-linecap="round" opacity="0.85"/>
+
+  <!-- snow spray at lip -->
+  <g fill="#fff" opacity="0.9" filter="url(#soft2)">
+    <circle cx="410" cy="790" r="16"/><circle cx="380" cy="770" r="11"/><circle cx="440" cy="765" r="9"/>
+    <circle cx="350" cy="800" r="9"/><circle cx="465" cy="800" r="7"/>
+  </g>
+  <g fill="#fff" opacity="0.95">
+    <circle cx="395" cy="745" r="5"/><circle cx="425" cy="730" r="4"/><circle cx="360" cy="760" r="4"/><circle cx="450" cy="745" r="3.5"/>
+  </g>
+
+  <!-- skier glow -->
+  
+
+  <!-- skier: rim copy then silhouette -->
+  <defs>
+    <g id="rider" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <!-- rear arm out -->
+      <path d="M8 -50 L-62 -78 L-122 -142" stroke-width="24"/>
+      <!-- legs -->
+      <path d="M0 60 L74 104 L26 192" stroke-width="32"/>
+      <path d="M0 60 L22 140 L-22 202" stroke-width="32"/>
+      <!-- torso -->
+      <path d="M0 64 L14 -56" stroke-width="62"/>
+      <!-- grab arm -->
+      <path d="M18 -46 L86 38 L36 176" stroke-width="24"/>
+      <!-- head -->
+      <circle cx="30" cy="-112" r="40" fill="#0b0720" stroke="none"/>
+    </g>
+  </defs>
+  <g transform="translate(590 380) rotate(-28) scale(0.9)">
+    <!-- skis (behind grab) -->
+    <g stroke="url(#ski)" stroke-width="17" stroke-linecap="round">
+      <path d="M-200 250 L215 150"/>
+      <path d="M-185 170 L190 262"/>
+    </g>
+    <!-- rim light -->
+    <g transform="translate(-9 -7)" stroke="#ffb45a" fill="#ffb45a" opacity="0.95"><use href="#rider"/></g>
+    <!-- silhouette -->
+    <g stroke="#0b0720" fill="none"><use href="#rider"/></g>
+    <!-- jacket accent -->
+    <path d="M2 56 L12 -40" stroke="#ff5a1f" stroke-width="24" stroke-linecap="round" opacity="0.95"/>
+    <!-- goggle glint -->
+    <path d="M30 -122 L68 -112" stroke="#ffd36b" stroke-width="14" stroke-linecap="round"/>
+    <!-- mitts on skis -->
+    <circle cx="36" cy="176" r="17" fill="#ff5a1f"/>
+  </g>
+
+  <!-- speed streaks -->
+  <g stroke="#fff" stroke-linecap="round" opacity="0.55">
+    <path d="M820 330 L940 300" stroke-width="6"/><path d="M850 400 L980 372" stroke-width="5"/>
+    <path d="M800 270 L890 250" stroke-width="4"/>
+  </g>
+</svg>
