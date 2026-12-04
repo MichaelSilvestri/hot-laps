@@ -1,0 +1,21 @@
+# Checks that the iOS app (app/) still compiles: copies the web build into it and builds for the simulator, unsigned.
+name: iOS build
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'index.html', 'three.min.js', '.github/workflows/ios.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install and sync
+        working-directory: app
+        run: npm ci && npm run sync
+      - name: Build for the simulator
+        working-directory: app/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40; exit ${PIPESTATUS[0]}

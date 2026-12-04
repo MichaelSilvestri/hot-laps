@@ -1,0 +1,11 @@
+{
+  "appId": "com.michaelsilvestri.hotlaps",
+  "appName": "Hot Laps",
+  "webDir": "www",
+  "backgroundColor": "#0d1a2b",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#0d1a2b"
+  }
+}
