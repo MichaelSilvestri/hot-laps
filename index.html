@@ -20,6 +20,26 @@
 <meta name="apple-mobile-web-app-title" content="Hot Laps">
 <meta name="theme-color" content="#0d1a2b">
 <style>
+html.fullfix, html.fullfix body { width: var(--fullw); height: var(--fullh); }
+html.fullfix body { position: fixed; top: 0; left: 0; transform: translateZ(0); }
+</style>
+<script>
+(function () {
+  if (!navigator.standalone) return;
+  var dw = Object.getOwnPropertyDescriptor(window, 'innerWidth') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerWidth');
+  var dh = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+  if (!dw || !dh || !dw.get || !dh.get) return;
+  function size() {
+    var w = dw.get.call(window), h = dh.get.call(window), a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height);
+    var fw = h >= w ? a : b, fh = h >= w ? b : a, gw = fw - w, gh = fh - h;
+    return { w: gw > 0 && gw < 120 ? fw : w, h: gh > 0 && gh < 120 ? fh : h };
+  }
+  try { Object.defineProperty(window, 'innerWidth', { configurable: true, get: function () { return size().w; } }); Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return size().h; } }); } catch (e) { return; }
+  function apply() { var s = size(), r = document.documentElement; r.style.setProperty('--fullw', s.w + 'px'); r.style.setProperty('--fullh', s.h + 'px'); r.classList.add('fullfix'); }
+  apply(); window.addEventListener('resize', apply); window.addEventListener('orientationchange', function () { setTimeout(apply, 50); });
+})();
+</script>
+<style>
 :root {
   /* layout: full-bleed 3D view; the HUD sits in fixed slots on dark plates; every menu is one drawer (bottom in portrait, left in landscape) over the live scene */
   --ink: #0d1a2b; --ink-soft: #24384f; --snow: #f4f8fb; --ice: #8fd0f2; --park: #ff6a13; --stomp: #2fc47a; --warn: #ffc23d; --crash: #ff4d5e; --dim: #9fb6c9; --soft: #c9d9e6;
