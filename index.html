@@ -666,6 +666,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     kicker: [1.617, 1.800, 1.967, 2.129, 2.250, 2.360, 2.463, 2.588, 2.713, 2.833, 2.950, 3.065, 3.175, 3.281, 3.388, 3.492, 3.594, 3.692, 3.788, 3.883],
     stepup: [1.450, 1.583, 1.712, 1.840, 1.933, 2.017, 2.090, 2.192, 2.292, 2.390],
     stepdown: [1.510, 1.600, 1.690, 1.775, 1.865, 1.950, 2.017, 2.115, 2.210, 2.304, 2.392, 2.483] };
+  var TALL13 = 0.93;
   function airRef(type, feet) {
     var a = AIR13[type] || AIR13.kicker, x = (feet - 15) / 5, n = a.length - 1, i = clamp(Math.floor(x), 0, n - 1);
     return a[i] + (a[i + 1] - a[i]) * (x - i) + (type === 'gap' ? 0.11 : 0);   // (past the end of a table: the last slope carried on; a road gap is a little deeper)
@@ -678,7 +679,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     // higher than the lip), a gap (a road cut across the table) and a channel gap (the same cut made diagonally, in the 2-D height field)
     var ty = o && o.type, d0 = f * 0.3048;
     if (ty === 'stepdown') { b.takeoff = Math.min(16, 8 + f / 12); b.deck = Math.round(d0 * 5.5) / 10; b.dropH = 1.0 + f / 28; b.dropDeg = 50; b.lipH = 0.3 + f / 80; }
-    if (ty === 'stepup') { b.sweetT0 = 0.5; b.rise = 0.4 + f / 70; b.upDeg = 28; b.trough = Math.max(1.5, 0.22 * d0); b.landing = Math.min(30, 20 + f / 9); b.landCurve = 4; b.landLen = 3 + 0.4 * f; b.knuckleR = 5 + f / 16; }
+    if (ty === 'stepup') { b.sweetT0 = 0.40; b.rise = 0.4 + f / 70; b.upDeg = 28; b.trough = Math.max(1.5, 0.22 * d0); b.landing = Math.min(30, 20 + f / 9); b.landCurve = 4; b.landLen = 3 + 0.4 * f; b.knuckleR = 5 + f / 16; }
     if (ty === 'gap') { b.gapDepth = 1.4 + f / 70; b.gapLen = Math.max(3, 0.32 * d0); }
     if (ty === 'channel') { b.chanDepth = 1.3 + f / 80; b.chanHalf = 1.4; b.chanWall = 1.7; b.skew = 0.7; }
     // Round 11: the table rolls over into the landing on a long radius (a flat deck for the first third or so, then the roll), the way parks build
@@ -693,8 +694,8 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       b.target *= h0 / (h0 + hx);
     }
     var J = kicker(id, name, feet, color, b); J.type = (o && o.type) || 'kicker'; J.packed = !!(o && o.packed); if (o && o.x !== undefined) J.x = o.x;
-    ['dropH', 'dropDeg', 'rise', 'upDeg', 'trough', 'gapDepth', 'gapLen', 'chanDepth', 'chanHalf', 'chanWall', 'skew', 'landWide', 'landWant', 'landFloor', 'sweetT0', 'pitchFixed', 'fixedLanding', 'cal', 'inFlat', 'flatPitch', 'apron', 'slowOut'].forEach(function (q) { if (b[q] !== undefined) J[q] = b[q]; });
-    J.air = b.air || PHYS.FLOAT * 1.025 * airRef(J.type, feet);   // (round 14: the design flight, seconds in the air. 1.025: the sim's half tuck flew that much longer than the round 13 tuner's)
+    ['dropH', 'dropDeg', 'rise', 'upDeg', 'trough', 'gapDepth', 'gapLen', 'chanDepth', 'chanHalf', 'chanWall', 'skew', 'landWide', 'landWant', 'landFloor', 'sweetT0', 'pitchFixed', 'fixedLanding', 'cal', 'inFlat', 'flatPitch', 'apron', 'slowOut', 'zoneK0', 'fullAt'].forEach(function (q) { if (b[q] !== undefined) J[q] = b[q]; });
+    J.air = b.air || PHYS.FLOAT * TALL13 * airRef(J.type, feet);   // (round 15: the design flight, seconds in the air, is standing tall's. TALL13: what the sim's standing rider flew in round 13 against the round 13 tuner's half tuck, the median over 44 Shuffle tables)
     return J;
   }
   // Round 11, a hip or a spine: a takeoff ramp onto a ridge that runs down the fall line, standing on a plain slope (a 2-D form: C.H adds it). Riders
@@ -764,13 +765,16 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           { id: 'shortrail', name: 'Short Rail', kind: 'rail', x: 5.5, at: 35, h: 0.6, color: COL.green, segs: [[8, 0]] },
           { id: 'logstub', name: 'Short Log', kind: 'rail', x: -10.5, at: 42, h: 0.45, color: 0x6b4526, segs: [[7, 0]], round: 0.2, shape: 'log' },
           { id: 'lowbar', name: 'Low Bar', kind: 'rail', x: 10.5, at: 42, h: 0.4, color: COL.blue, segs: [[9, 0]] } ] },
-        { type: 'jump', spec: kick('S', 'Small Kicker', 30, COL.blue, { air: 1.859, cal: [-0.2, -0.16, -0.16, 0.1] }), out: 1 },
+        { type: 'jump', spec: kick('S', 'Small Kicker', 30, COL.blue, { air: 1.735, cal: [-0.19, -0.18, -0.11, 0.1] }), out: 1 },
         { type: 'bleed', pitch: -2, speed: 10.5, minLen: 30, roll: { wave: 20, amps: [0.45, 0.5, 0.45], keep: 23 }, lanes: [
           { id: 'flatbar', name: 'Flat Bar', kind: 'rail', x: -4.5, fromEnd: 15, h: 0.45, color: COL.teal, segs: [[9, 0]] },
           { id: 'picnic', name: 'Picnic Table', kind: 'box', w: 1.5, x: 4.5, fromEnd: 15, h: 0.5, color: COL.orange, segs: [[7, 0]], shape: 'table' } ] },
+        // (round 15: the side hits are met at 7 to 8.5 m/s, after a rail and a swing out to the edge. At h 1.0 over 6.5 m (15 degrees) a rider under
+        // 7.1 m/s at the lip got 0.2 to 0.6 s and no trick. Now 1.2 m over 5.5 m (20 degrees), and 17 degrees across the hill instead of 22
+        // (a shorter swing: the Log line arrives 0.5 m/s faster): 0.86 s or more from 5.9 to 9.3 m/s at the lip.)
         { type: 'run', name: 'Side-Hit Alley', pitch: 6.5, len: 46, R: 40, lanes: [
-          { id: 'hitL', name: 'Left Side Hit', hit: true, side: -1, x: -6.8, at: 15, color: COL.green },
-          { id: 'hitR', name: 'Right Side Hit', hit: true, side: 1, x: 6.8, at: 31, color: COL.green },
+          { id: 'hitL', name: 'Left Side Hit', hit: true, side: -1, x: -6.8, at: 15, h: 1.2, len: 5.5, back: 9, angle: 17, color: COL.green },
+          { id: 'hitR', name: 'Right Side Hit', hit: true, side: 1, x: 6.8, at: 31, h: 1.2, len: 5.5, back: 9, angle: 17, color: COL.green },
           { id: 'alleylog', name: 'Alley Log', kind: 'rail', x: 0, at: 12, h: 0.45, color: 0x7a5230, segs: [[8, 0]], round: 0.2, shape: 'log' } ] },
         { type: 'rails', name: 'Rail Garden 2', len: 60, pitch: 6, lanes: [
           { id: 'downbox', name: 'Long Down Box', kind: 'box', w: 0.9, x: 0, h: 0.6, color: COL.green, segs: [[16, 0]] },
@@ -783,11 +787,11 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           { id: 'lowtube', name: 'Low Tube', kind: 'rail', x: 5.5, at: 40, h: 0.5, color: COL.teal, segs: [[10, 0]] },
           { id: 'biglog', name: 'Big Log', kind: 'rail', x: -10.5, at: 38, h: 0.6, color: 0x7a5230, segs: [[10, 0]], round: 0.22, shape: 'log' },
           { id: 'picnic2', name: 'Picnic Table', kind: 'box', w: 1.5, x: 10.5, at: 38, h: 0.5, color: COL.yellow, segs: [[7, 0]], shape: 'table' } ] },
-        { type: 'jump', spec: kick('M', 'Medium Kicker', 50, COL.red, { air: 2.269, cal: [-0.24, -0.19, -0.19, -0.06], inPitch: 26, rollR: 38 }), out: 2 },
+        { type: 'jump', spec: kick('M', 'Medium Kicker', 50, COL.red, { air: 2.171, cal: [-0.26, -0.2, -0.18, -0.03], sweetT0: 0.54, inPitch: 26, rollR: 38 }), out: 2 },
         { type: 'bleed', pitch: 0, speed: 15.5, minLen: 30, roll: { wave: 26, amps: [0.5, 0.55, 0.5], keep: 27 }, lanes: [
           { id: 'speedbox', name: 'Speed Box', kind: 'box', w: 1.3, x: -6, fromEnd: 19, h: 0.45, color: COL.green, segs: [[13, 0]] },
           { id: 'speedrail', name: 'Speed Rail', kind: 'rail', x: 6, fromEnd: 19, h: 0.5, color: COL.pink, segs: [[13, 0]] } ] },
-        { type: 'jump', spec: kick('L', 'Big Kicker', 75, COL.black, { air: 3.160, cal: [0.16, 0.09, 0.02, -0.03], stretch: 1.6, bend: 6, rollR: 60, inPitch: 29, inRoll: { wave: 22, amps: [0.6], lead: 2, keep: 10 } }), out: 0 },
+        { type: 'jump', spec: kick('L', 'Big Kicker', 75, COL.black, { air: 2.872, cal: [0, 0.04, 0.05, 0.01], stretch: 1.6, bend: 6, rollR: 60, inPitch: 29, inRoll: { wave: 22, amps: [0.6], lead: 2, keep: 10 } }), out: 0 },
         { type: 'finish', runout: 80, flat: 0 } ] },
     // Jib Yard: an urban plaza at sunset. Long tubes and tall steel up top, a close-out rail, a wallride, a shipping container to ride over and drop
     // off, and at the bottom the plaza itself: a stair set with handrails down it and hubba ledges beside it.
@@ -826,7 +830,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           { id: 'kink2', name: 'Triple Kink Bar', kind: 'rail', x: 12.4, at: 14, h: 1.3, color: COL.teal, segs: [[5, 6], [4, -7], [5, 6], [4, -7], [5, 6]] },
           { id: 'flatbox2', name: 'Flat Box', kind: 'box', w: 1.2, x: 12.4, at: 46, h: 0.5, color: COL.purple, segs: [[9, 0]] },
           { id: 'downbar', name: 'Down Bar', kind: 'rail', x: -8, at: 48, h: 0.9, color: COL.red, segs: [[9, 3]] } ] },
-        { type: 'jump', spec: kick('J', 'Jib Kicker', 55, COL.red, { air: 2.365, cal: [-0.24, -0.2, -0.2, -0.02], inPitch: 26, rollR: 30 }), out: 0 },
+        { type: 'jump', spec: kick('J', 'Jib Kicker', 55, COL.red, { air: 2.203, cal: [-0.22, -0.29, -0.3, -0.01], inPitch: 26, rollR: 30 }), out: 0 },
         { type: 'bleed', pitch: -1, speed: 11.5, minLen: 28, roll: { wave: 24, amps: [0.4, 0.45, 0.5, 0.5, 0.45], keep: 25 }, lanes: [
           { id: 'ledge2', name: 'Ledge', kind: 'box', w: 0.8, x: -6, fromEnd: 16, h: 0.7, color: COL.black, segs: [[10, 0]] },
           { id: 'cbar', name: 'Flat Tube', kind: 'rail', x: 6, fromEnd: 16, h: 0.55, color: COL.green, segs: [[10, 0]] } ] },
@@ -867,11 +871,11 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           { id: 'longbox', name: 'Runway Box', kind: 'box', w: 1.3, x: 15, at: 13, h: 0.5, color: COL.blue, segs: [[24, 0]] },
           { id: 'sidetube', name: 'Side Tube', kind: 'rail', x: -9.5, at: 46, h: 0.6, color: COL.green, segs: [[11, 0]] },
           { id: 'butterpad', name: 'Butter Box', kind: 'box', w: 1.6, x: 3.6, at: 46, h: 0.4, color: COL.purple, segs: [[8, 0]] } ] },
-        { type: 'jump', spec: kick('P1', 'Step-Down 70', 70, COL.blue, { air: 2.412, cal: [0.19, 0.04, 0.07, 0.13], type: 'stepdown', stretch: 1.35 }), out: 4 },
+        { type: 'jump', spec: kick('P1', 'Step-Down 70', 70, COL.blue, { air: 2.331, cal: [0.2, 0.07, 0.03, 0.1], type: 'stepdown', stretch: 1.35 }), out: 4 },
         { type: 'bleed', pitch: 2, speed: 19, roll: { wave: 34, amps: [0.5, 0.55, 0.6, 0.6, 0.55], keep: 4 } },   // (round 13: long, low rollers to pump down the bench)
-        { type: 'jump', spec: kick('P2', 'Road Gap 100', 100, COL.red, { air: 3.639, cal: [0.32, 0.2, 0.14, 0.18], type: 'gap', stretch: 1.35, rollR: 85, inPitch: 30, inRoll: { wave: 26, amps: [0.65], lead: 2, keep: 11 } }), out: 4 },
+        { type: 'jump', spec: kick('P2', 'Road Gap 100', 100, COL.red, { air: 3.241, cal: [0.17, 0.12, 0.05, 0.18], type: 'gap', stretch: 1.35, rollR: 85, inPitch: 30, inRoll: { wave: 26, amps: [0.65], lead: 2, keep: 11 } }), out: 4 },
         { type: 'bleed', pitch: 10, feed: true, minLen: 20, maxLen: 200, roll: { wave: 36, amps: [0.45, 0.5, 0.6, 0.65, 0.65], keep: 4 } },
-        { type: 'jump', spec: kick('P3', 'Channel Gap 135', 135, COL.black, { air: 4.602, cal: [0.74, 0.27, 0.18, 0.09], type: 'channel', stretch: 1.5, outR: 82, rollR: 90, inPitch: 31, inLen: 10 }), out: 0 },
+        { type: 'jump', spec: kick('P3', 'Channel Gap 135', 135, COL.black, { air: 3.875, cal: [0.89, 0.26, 0.25, 0.25], type: 'channel', stretch: 1.5, outR: 82, rollR: 90, inPitch: 31, inLen: 10 }), out: 0 },
         { type: 'finish', runout: 150, flat: -1 } ] },
     { id: 'bigair', name: 'Big Air', level: 'One jump', theme: 'bigair', format: 'bigair', halfWidth: 27,
       blurb: 'One 170 foot jump off a tower in-run, with the crowd at the bottom. Three jumps, best two count.',
@@ -885,7 +889,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // all, no pop, rides it out), and the landing starts at 36 degrees and steepens to 60 (landCurve, then the stretched part, bent 2 degrees).
       sections: [
         { type: 'dropin', pitch: 40, speed: 12 },
-        { type: 'jump', spec: kick('BA', 'Big Air', 170, COL.orange, { air: 4.517, cal: [-0.19, 0.24, 0.19, 0.13], pitchFixed: true, inPitch: 40, rollR: 60, transR: 45, takeoff: 27, deck: 34.1, knuckleR: 44, landing: 36, landCurve: 19,
+        { type: 'jump', spec: kick('BA', 'Big Air', 170, COL.orange, { air: 3.963, cal: [-0.12, 0.33, 0.24, 0.17], pitchFixed: true, inPitch: 40, rollR: 60, transR: 45, takeoff: 27, deck: 34.1, knuckleR: 44, landing: 36, landCurve: 19,
           stretch: 1.1, bend: 2, outR: 55, tuck: 0.6, target: 0.33 }), out: 0 },
         { type: 'finish', runout: 170, flat: 0 } ] },
     // the open-world backcountry face is built by src/open.js (PARK.buildOpen): a true 2D mountain, not a list of sections
@@ -948,11 +952,11 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           { id: 'gl_short', name: 'Short Rail', kind: 'rail', x: -9.6, at: 42, h: 0.6, color: COL.red, segs: [[9, 0]] },
           { id: 'gl_butter', name: 'Butter Box', kind: 'box', w: 1.3, x: 3.2, at: 45, h: 0.45, color: COL.purple, segs: [[9, 0]] },
           { id: 'gl_s2', name: 'Short S Rail', kind: 'rail', x: 9.6, at: 42, h: 0.6, color: COL.blue, segs: [[11, 0]], curve: { type: 's', amp: 0.55 } } ] },
-        { type: 'jump', spec: kick('G1', 'Kicker 60', 60, COL.blue, { air: 2.655, cal: [0, 0, 0, 0.15], stretch: 1.35, rollR: 36, inPitch: 27, inRoll: { wave: 22, amps: [0.55, 0.55], lead: 4, keep: 12 } }), out: 3 },
+        { type: 'jump', spec: kick('G1', 'Kicker 60', 60, COL.blue, { air: 2.484, cal: [-0.04, 0.01, -0.02, 0.15], stretch: 1.35, rollR: 36, inPitch: 27, inRoll: { wave: 22, amps: [0.55, 0.55], lead: 4, keep: 12 } }), out: 3 },
         { type: 'bleed', pitch: -2, feed: true, minLen: 3, maxLen: 150, R: 80 },
-        { type: 'jump', spec: kick('G2', 'Kicker 70', 70, COL.red, { air: 3.034, cal: [0.2, 0.05, 0.02, 0], stretch: 1.5, inLen: 5, inPitch: 12, rollR: 120 }), out: 3 },
+        { type: 'jump', spec: kick('G2', 'Kicker 70', 70, COL.red, { air: 2.837, cal: [0.18, 0.05, -0.1, -0.08], stretch: 1.5, inLen: 5, inPitch: 12, rollR: 120 }), out: 3 },
         { type: 'bleed', pitch: -2, feed: true, minLen: 3, maxLen: 150, R: 80 },
-        { type: 'jump', spec: kick('G3', 'Money Booter 85', 85, COL.black, { air: 3.272, cal: [0.29, 0.14, 0.06, 0.03], stretch: 1.35, inLen: 5, inPitch: 14, rollR: 130 }), out: 0 },
+        { type: 'jump', spec: kick('G3', 'Money Booter 85', 85, COL.black, { air: 3.003, cal: [0.28, 0.12, -0.04, -0.05], stretch: 1.35, inLen: 5, inPitch: 14, rollR: 130 }), out: 0 },
         { type: 'finish', runout: 100, flat: 0 } ] },
     // Flow Line: rollers to pump, crescent berms to carve from one to the next, and transfers in place of tables: a hip (land on either
     // flank) and a spine (a knife ridge to land on or cross), with one kicker to finish. Ridden straight it is a jib line over rollers; carved berm
@@ -1001,7 +1005,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         { type: 'bleed', pitch: 0, speed: 9.8, minLen: 22, maxLen: 60, R: 50, roll: { wave: 14, amps: [0.45, 0.5, 0.5], keep: 18 }, lanes: [
           { id: 'fl_b5', name: 'Last Box', kind: 'box', w: 1.2, x: -5, fromEnd: 19, h: 0.45, color: COL.orange, segs: [[8, 0]] },   // (round 13: 15 m from the end before; nearer the kicker's in-run)
           { id: 'fl_b6', name: 'Last Rail', kind: 'rail', x: 5, fromEnd: 19, h: 0.45, color: COL.pink, segs: [[8, 0]] } ] },
-        { type: 'jump', spec: kick('F2', 'Kicker 45', 45, COL.red, { air: 2.362, cal: [-0.96, -0.39, -0.32, -0.03], stretch: 1.35, rollR: 24, inPitch: 29, inRoll: { wave: 20, amps: [0.5], lead: 6, keep: 14 } }), out: 0 }, // (round 13: a steeper, shorter in-run: 29 degrees and a tighter roll-over, was 18 and 50 m)
+        { type: 'jump', spec: kick('F2', 'Kicker 45', 45, COL.red, { air: 2.086, cal: [-0.58, -0.45, -0.16, -0.16], fullAt: 0.84, stretch: 1.35, rollR: 24, inPitch: 22, inRoll: { wave: 15, amps: [0.45], lead: 2, keep: 9 } }), out: 0 }, // (round 13: a steeper, shorter in-run: 29 degrees and a tighter roll-over, was 18 and 50 m)
         { type: 'finish', runout: 90, flat: 0 } ] },
     // First Tracks: a beginner park built the way resorts build their learning areas. A mellow pitch, butter pads and wide low boxes first, bonk
     // posts to tap on the way past, baby rollers to learn to soak up a bump, a pole jam, and three small kickers that grow by five feet at a time.
@@ -1025,13 +1029,13 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           { id: 'ft_tube', name: 'Flat Tube', kind: 'rail', x: 7.8, at: 36, h: 0.45, color: COL.purple, segs: [[10, 0]] } ] },
         { type: 'rollers', name: 'Baby Rollers', pitch: 5, R: 26, lead: 3, amps: [0.35, 0.45, 0.5, 0.45], wave: 14, tail: 4 },
         { type: 'run', pitch: 11, speed: 12.2, R: 24 },   // (round 14: a short pitch into the mini kicker's flat in-run, see emitJump inFlat)
-        { type: 'jump', spec: kick('B1', 'Mini Kicker 15', 15, COL.green, { air: 1.55, cal: [-0.22, -0.31, -0.26, -0.08], stretch: 1.35, rollR: 24, inFlat: 20, flatPitch: 1, inLen: 3, inPitch: 6 }), out: 2 },
-        { type: 'bleed', pitch: 0.1, speed: 10.6, minLen: 60, R: 40, roll: { wave: 20, amps: [0.4, 0.4], keep: 51 }, lanes: [ // (the first row is met fast, off a long snow ramp)
+        { type: 'jump', spec: kick('B1', 'Mini Kicker 15', 15, COL.green, { air: 1.461, cal: [-0.23, -0.3, -0.26, -0.1], stretch: 1.35, rollR: 24, inFlat: 20, flatPitch: 1, inLen: 3, inPitch: 6 }), out: 2 },
+        { type: 'bleed', pitch: -0.7, speed: 10.6, minLen: 60, R: 40, roll: { wave: 20, amps: [0.4, 0.4], keep: 51 }, lanes: [ // (the first row is met fast, off a long snow ramp; round 15: the bench climbs a little, the riders leave B1 quicker than they did and the second row is still met under 11 m/s)
           { id: 'ft_runway', name: 'Runway Box', kind: 'box', w: 1.3, x: -5, fromEnd: 40, h: 0.4, ramp: 7.2, color: COL.blue, segs: [[16, 0]] },
           { id: 'ft_speedrail', name: 'Speed Rail', kind: 'rail', x: 5, fromEnd: 40, h: 0.4, ramp: 7.2, color: COL.red, segs: [[16, 0]] },
           { id: 'ft_butter', name: 'Butter Pad', kind: 'box', w: 1.6, x: -5, fromEnd: 14, h: 0.38, color: COL.purple, segs: [[8, 0]], shape: 'pad' },
           { id: 'ft_lowtube', name: 'Low Tube', kind: 'rail', x: 5, fromEnd: 14, h: 0.4, color: COL.teal, segs: [[8, 0]] } ] },
-        { type: 'rails', name: 'Step Up Lane', len: 62, pitch: 5.5, R: 22, lanes: [
+        { type: 'rails', name: 'Step Up Lane', len: 62, pitch: 6.6, R: 22, lanes: [
           { id: 'ft_pad2', name: 'Butter Pad', kind: 'box', w: 1.6, x: -9.2, at: 12, h: 0.35, color: COL.green, segs: [[8, 0]], shape: 'pad' },
           { id: 'ft_flatbox2', name: 'Flat Box', kind: 'box', w: 1.2, x: -4.6, at: 12, h: 0.45, color: COL.blue, segs: [[11, 0]] },
           { id: 'ft_flatrail', name: 'Flat Rail', kind: 'rail', x: 0, at: 12, h: 0.5, color: COL.red, segs: [[11, 0]] },
@@ -1041,8 +1045,8 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           { id: 'ft_bonk2', name: 'Bonk Post', jib: 'bonk', x: 0, at: 44, color: COL.pink },
           { id: 'ft_bonk3', name: 'Bonk Post', jib: 'bonk', x: 4.6, at: 14, color: COL.teal } ] },
         { type: 'run', pitch: 11, speed: 13, R: 24 },
-        { type: 'jump', spec: kick('B2', 'Mini Kicker 20', 20, COL.blue, { air: 1.646, cal: [-0.49, -0.46, -0.49, -0.29], stretch: 1.35, rollR: 26, inFlat: 20, flatPitch: 1, inLen: 3, inPitch: 6 }), out: 2 },
-        { type: 'jump', spec: kick('B3', 'Kicker 25', 25, COL.blue, { air: 1.864, cal: [0.06, -0.13, -0.2, 0.02], stretch: 1.35, rollR: 60, inFlat: 30, flatPitch: 0, inLen: 3, inPitch: 6 }), out: 0 },   // (round 14: the bench above it is its in-run, see emitJump inFlat)
+        { type: 'jump', spec: kick('B2', 'Mini Kicker 20', 20, COL.blue, { air: 1.557, cal: [-0.52, -0.54, -0.52, -0.37], stretch: 1.35, rollR: 26, inFlat: 20, flatPitch: 1, inLen: 3, inPitch: 6 }), out: 2 },
+        { type: 'jump', spec: kick('B3', 'Kicker 25', 25, COL.blue, { air: 1.811, cal: [-0.15, -0.15, -0.26, -0.17], stretch: 1.35, rollR: 60, inFlat: 30, flatPitch: 0, inLen: 3, inPitch: 6 }), out: 0 },   // (round 14: the bench above it is its in-run, see emitJump inFlat)
         { type: 'finish', runout: 70, flat: 0 } ] },
     // Top to Bottom: one long lap that climbs and drops, under the lights. A wide rail garden with barrels to bonk, a roller run, a step-up
     // (the landing bench stands higher than the lip), a bleed lined with speed jibs, a garden of waterfalls and A-frames, then a three-pack
@@ -1072,8 +1076,8 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         { type: 'bleed', pitch: 0, speed: 10.8, minLen: 20, lanes: [
           { id: 'tb_flatbar', name: 'Flat Bar', kind: 'rail', x: -7.5, at: 4.5, h: 0.45, color: COL.teal, segs: [[10, 0]] },
           { id: 'tb_picnic', name: 'Low Box', kind: 'box', w: 1.5, x: 7.5, at: 4.5, h: 0.5, color: COL.orange, segs: [[7, 0]] } ] },
-        { type: 'rollers', name: 'Roller Run', pitch: 6, R: 26, lead: 4, amps: [0.55, 0.65, 0.7, 0.75, 0.7, 0.6], wave: 17, tail: 8 },   // (round 13: a sixth roller; the shorter in-runs had taken the lap under 950 m)
-        { type: 'jump', spec: kick('T1', 'Step-Up 40', 40, COL.blue, { air: 1.795, cal: [0.09, 0, 0, 0.11], type: 'stepup', rollR: 34, inPitch: 24 }), out: 0 },
+        { type: 'rollers', name: 'Roller Run', pitch: 6, R: 26, lead: 4, amps: [0.55, 0.65, 0.7, 0.75, 0.75, 0.75, 0.7, 0.65, 0.6], wave: 17, tail: 8 },   // (round 15: nine rollers, the refit kickers had taken the lap under 950 m again; round 13: a sixth roller; the shorter in-runs had taken the lap under 950 m)
+        { type: 'jump', spec: kick('T1', 'Step-Up 40', 40, COL.blue, { air: 1.672, cal: [0.19, 0.16, 0.14, 0.25], type: 'stepup', rollR: 34, inPitch: 24 }), out: 0 },
         { type: 'bleed', pitch: -1, speed: 10.9, minLen: 64, R: 60, lanes: [ // (fast at the top, off long snow ramps on the kicker's left and right lines; ordinary jibs lower down)
           { id: 'tb_speedbox', name: 'Speed Box', kind: 'box', w: 1.4, x: -3.6, fromEnd: 48, h: 0.4, ramp: 7.2, color: COL.green, segs: [[16, 0]] },
           { id: 'tb_speedrail', name: 'Speed Rail', kind: 'rail', x: 3.6, fromEnd: 48, h: 0.4, ramp: 7.2, color: COL.red, segs: [[16, 0]] },
@@ -1087,11 +1091,11 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           { id: 'tb_water', name: 'Waterfall Rail', kind: 'rail', x: -6.4, at: 48, h: 1.48, color: COL.teal, segs: [[5, 0], [4, 14], [5, 0]] },
           { id: 'tb_barrel2', name: 'Barrel', jib: 'barrel', x: 0, at: 50, color: COL.yellow },
           { id: 'tb_fdbox', name: 'Flat-Down Box', kind: 'box', w: 1.1, x: 6.4, at: 48, h: 0.92, color: COL.green, segs: [[6, -4], [7, 4]] } ] },
-        { type: 'jump', spec: kick('T2', 'Kicker 50', 50, COL.blue, { air: 2.468, cal: [0.06, 0.02, -0.03, 0.09], stretch: 1.35, rollR: 40, inPitch: 26 }), out: 2 },
+        { type: 'jump', spec: kick('T2', 'Kicker 50', 50, COL.blue, { air: 2.330, cal: [-0.02, -0.01, -0.01, 0.1], stretch: 1.35, rollR: 40, inPitch: 26 }), out: 2 },
         { type: 'bleed', pitch: -2, feed: true, minLen: 3, maxLen: 150, R: 80 },
-        { type: 'jump', spec: kick('T3', 'Kicker 65', 65, COL.red, { air: 2.855, cal: [0.14, 0.02, 0.03, 0.09], stretch: 1.35, inLen: 5, inPitch: 12, rollR: 110 }), out: 2 },
+        { type: 'jump', spec: kick('T3', 'Kicker 65', 65, COL.red, { air: 2.646, cal: [0.07, 0, -0.1, -0.12], stretch: 1.35, inLen: 5, inPitch: 12, rollR: 110 }), out: 2 },
         { type: 'bleed', pitch: -2, feed: true, minLen: 3, maxLen: 150, R: 80 },
-        { type: 'jump', spec: kick('T4', 'Money Booter 80', 80, COL.black, { air: 3.228, cal: [0.26, 0.1, 0.04, -0.01], stretch: 1.35, inLen: 5, inPitch: 13, rollR: 125 }), out: 0 },
+        { type: 'jump', spec: kick('T4', 'Money Booter 80', 80, COL.black, { air: 2.910, cal: [0.24, 0.08, -0.02, -0.05], stretch: 1.35, inLen: 5, inPitch: 13, rollR: 125 }), out: 0 },
         { type: 'finish', runout: 100, flat: 0 } ] },
     // a park designed from a seed by src/random.js (PARK.buildShuffle): buildCourse('shuffle', { seed }), a new seed on every call without one
     { id: 'shuffle', name: 'Shuffle', level: 'New park every run', theme: 'bluebird', kind: 'random', halfWidth: 15,
@@ -1116,6 +1120,8 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     t.arc(-J.takeoff, J.transR);
     t.line(J.rampLen * Math.cos(J.takeoff * DEG), -J.takeoff);
     o.sLip = t.s; o.yLip = t.y;
+    // (round 15: the stances count over the last J.zoneK of the in-run, see the Tuner's fitLanding; 1 = all of it, as in round 14)
+    o.sStance0 = o.sLip - clamp(J.zoneK === undefined ? 1 : J.zoneK, 0.05, 1) * (o.sLip - o.sZone0);
     var faceLen = J.lipH / Math.tan((J.face || FACE) * DEG), ca, yD, rem;
     if (J.type === 'stepup') {
       // the lip face, a short trough, then the hill climbs past the height of the lip to a rounded crest: the landing bench stands J.rise above the lip
@@ -1320,9 +1326,12 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   // half a meter of the sim's on every kicker from 15 to 170 feet (measured, round 11).
   // CURV: what the sim's rider loses under the load of a transition beyond plain friction (measured: 0.4 m/s up the takeoff of a 70 foot kicker).
   var WIND = 1.1, POPF = 1.0, LEAD0 = 0.3, LEAD1 = 0.05, CURV = 0.023;
+  // (round 15: a kicker with no calibration of its own, Shuffle's: what puts the 1-D riders where the sim's came down on the median of 41 Shuffle
+  // tables on 20 seeds: check, tall, half, full. Only the full tuck was off, 0.04 of the landing deep)
+  var CAL0 = [0, 0, 0, 0.1], PUSH_A = 3.9;
   // Round 14, the fourth design rider: one speed check at the top of the in-run (the stick back by CHECK.stick, held over the first CHECK.part of the
   // in-run above the wind-up, then standing tall, the wind-up and the pop). It comes down just over the knuckle.
-  var CHECK = PARK.CHECK = { stick: 0.3, part: 0.25, past: 1.9 };   // (past: meters past the knuckle the check is aimed at, within 0.035 to 0.09 of the landing: skis about a meter over the knuckle)
+  var CHECK = PARK.CHECK = { stick: 0.3, part: 0.25, past: 1.9, long: 0.8, max: 0.45 };   // (past: meters past the knuckle the check is aimed at, within 0.035 to 0.09 of the landing: skis about a meter over the knuckle)
   var LANDK = 0.5;
   function rideOn(ys, snow, st, sStop, J, popFrac, R, mode) { // R: the rider (as in refRun: tucked for R.tuck seconds before the lip of J)
     var s = st.s, v = st.v, dt = 1 / 240, tt = 0, out = { ok: true, frac: null }, md = mode === undefined ? -1 : mode, low;
@@ -1335,23 +1344,26 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       low = 0;
       if (J && out.frac === null) {
         if (md < 0) { if (J.sLip - s < (J.spec.tuck || (R ? R.tuck : 0)) * v) low = 2; }
-        else if (s >= J.sZone0) {
+        else if (s >= (J.sStance0 === undefined ? J.sZone0 : J.sStance0)) {
           low = md === 2 || J.sLip - s < WIND * v ? 2 : md === 3 ? 0 : md;
+        }
+        if (md === 3 && s >= J.sZone0) {
           // (round 14, mode 3: the speed check. Standing tall with the stick held back CHECK.stick over the first CHECK.part of the in-run above the wind-up)
-          if (md === 3 && low === 0 && v > 3 && s < J.sZone0 + (J.spec.checkPart || CHECK.part) * (J.sLip - WIND * v - J.sZone0)) { v -= PHYS.CHECK_G * G * CHECK.stick * dt; out.uCheck = (J.sLip - s) / v; }   // (uCheck: the bot's measure of when to let go, distance to the lip over speed)
+          if (J.sLip - s >= WIND * v && v > 3 && s < J.sZone0 + (J.spec.checkPart || CHECK.part) * (J.sLip - WIND * v - J.sZone0)) { v -= PHYS.CHECK_G * G * (J.spec.checkStick || CHECK.stick) * dt; out.uCheck = (J.sLip - s) / v; }   // (uCheck: the bot's measure of when to let go, distance to the lip over speed)
         }
       }
       var sMu = low === 2 ? PHYS.MU_FULL : low === 1 ? PHYS.MU_HALF : PHYS.MU_TALL;   // (the stance changes the glide under the rider's own weight only: as the sim does)
       v += (G * Math.sin(phi) - muAt(snow, v) * (md >= 0 && N > G ? sMu * G + N - G : sMu * N) - ((low === 2 ? PHYS.K_FULL : low === 1 ? PHYS.K_HALF : PHYS.K_TALL) + snow.kv) * v * v) * dt;
       if (md >= 0 && N > G * cp) v -= CURV * (N - G * cp) * dt;
-      if (low === 1 && v < 11) v += 3.0 * (1 - v / 11.5) * dt;   // (the sim's rider skates with the stick forward under 11 m/s, sim.js striding: on a slow in-run the half tuck is as quick as the full one)
+      if (J && md === 1 && !J.spec.cal) { if (out.frac === null && s >= J.sZone0 && J.sLip - s >= WIND * v && v < 11) v += PUSH_A * (1 - v / 11.5) * dt; } // (round 15, a table with no calibration, Shuffle: the push as the sim has it since its last pass, 3.0 x 1.3, and from the top of the in-run, where the stick goes forward, not from where the stances start to count (sStance0): out of the gate that was 0.5 m/s at the lip)
+      else if (low === 1 && v < 11) v += 3.0 * (1 - v / 11.5) * dt;   // (the sim's rider skates with the stick forward under 11 m/s, sim.js striding: on a slow in-run the half tuck is as quick as the full one)
       if (v < 0.3) { out.ok = false; break; }
       var sPrev = s; s += v * cp * dt;
       var sOff = md >= 0 && J ? J.sLip - LEAD0 - LEAD1 * v : J ? J.sLip : 0;
       if (J && out.frac === null && sPrev < sOff && s >= sOff) {
         // (round 14, measured on every table against the sim: a rider who drops into the wind-up crouch on the transition gives a little speed
         // away there, more the faster they go; one who was tucked already keeps a little more than the plain model says)
-        if (md >= 0) v += (md === 2 ? clamp(0.03 * (v - 17), -0.12, 0.5) : -(md === 1 ? 0.018 : 0.027) * Math.max(0, v - 7.5)) + (J.spec.type === 'stepup' ? 0.12 : 0) + (J.spec.cal ? J.spec.cal[md === 3 ? 0 : md + 1] : 0);   // (spec.cal: see kick())
+        if (md >= 0) v += (md === 2 ? clamp(0.03 * (v - 17), -0.12, 0.5) : -(md === 1 ? 0.018 : 0.027) * Math.max(0, v - 7.5)) + (J.spec.type === 'stepup' ? 0.12 : 0) + (J.spec.cal || CAL0)[md === 3 ? 0 : md + 1];   // (spec.cal: see kick())
         var th = Math.atan(profSlope(ys, md >= 0 ? sOff : J.sLip - 0.2)), pop = PHYS.POP_MAX * popFrac, vs = v * Math.cos(th) - pop * Math.sin(th), vy = v * Math.sin(th) + pop * Math.cos(th);
         var ps = md >= 0 ? sOff : J.sLip, py = md >= 0 ? profY(ys, sOff) : J.yLip, ta = 0;
         for (;;) {
@@ -1388,15 +1400,18 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   }
   function Tuner(park) {
     var t = new Turtle(), m = { start: 3 }, snow = SNOW[park.snow || 'groomed'], st = { s: m.start, v: 2.0 }, T = this, freeIn = null, R = riderOf(park), POP = R ? R.pop : 0.6;
-    var DESIGN = !R && !park.legacyTune, DM = DESIGN ? 1 : undefined, SWEET = 0.48, SPREAD = 0.615, TALL_AT = 0.25, FULL_AT = 0.865, lastO = null, lastR = null;
-    // the three design riders come down the whole park, each in its own stance on every kicker (sts[1], the half tuck, is the one sections are solved for: st)
+    var REF = 0;   // (round 15: the design rider every section is solved for is the one most players are: standing tall, with the wind-up near the lip. Rounds 11 to 14: 1, the half tuck)
+    var DESIGN = !R && !park.legacyTune, DM = DESIGN ? REF : undefined, SWEET = 0.41, SWEET_CAL = 0.32, FULL_AT = 0.885, lastO = null, lastR = null;
+    // the three design riders come down the whole park, each in its own stance on every kicker (sts[REF], standing tall, is the one sections are solved for: st)
     var sts = [st, st, st];
     function stOf(mode) { return DESIGN && mode !== undefined ? sts[mode] : st; }
     t.line(6, 3);
     function save() { return { n: t.ys.length, s: t.s, y: t.y, p: t.p, nb: t.breaks.length }; }
     function back(q) { t.ys.length = q.n; t.s = q.s; t.y = q.y; t.p = q.p; t.breaks.length = q.nb; }
     function lay(sec, len) { var o = { type: sec.type, sec: sec, s0: t.s }; emitSection(t, park, sec, len, o, m, [], []); o.s1 = t.s; return o; }
-    function speedEnd(sec, q, len) { back(q); var o = lay(sec, len); t.line(1.5); var r = rideOn(t.ys, snow, st, o.s1, null, POP, R); return r.ok ? r.v : 0; }
+    // (round 15: the benches, drop-ins and runs with a speed of their own are still solved for the half-tuck rider, sts[1], as in round 14: solved for the
+    // standing rider they came out shorter, and every rail below a kicker was met 0.3 to 0.5 m/s faster than it was laid out for)
+    function speedEnd(sec, q, len) { back(q); var o = lay(sec, len); t.line(1.5); var r = rideOn(t.ys, snow, DESIGN ? sts[1] : st, o.s1, null, POP, R); return r.ok ? r.v : 0; }
     function fracEnd(sec, q, len, mode) { back(q); var o = lay(sec, len), r = rideOn(t.ys, snow, stOf(mode), o.jump.sLandEnd + 1, o.jump, POP, R, mode === undefined ? DM : mode); lastR = r; return r.ok && r.frac !== null ? r.frac : -1; }
     // Round 14: a kicker is fitted to the float and to the four design riders. Three things are solved, one inside the other:
     //   the landing's length, so the half tuck's flight onto the sweet spot (0.48 of the landing) lasts J.air seconds: PHYS.FLOAT of its round 13 air;
@@ -1409,30 +1424,31 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     function fitLanding(J, solveLen, fracs, ctl) {
       if (J.landLen0 === undefined) { J.landLen0 = J.landLen; J.landExt0 = J.landExt || 0; }
       var k = J.landK || 0.7, len = 0, it, ft = -1, ff = -1, a0 = 0, a1, k0 = 0, k1, kn, T = J.air, q0 = 0, q1, qn, s0 = 0, s1, lo, hi, c, sw;
-      J.sweetT = J.sweetT0 || SWEET;
+      var TALL_AT = J.sweetT0 || (J.cal ? SWEET_CAL : SWEET);   // (a kicker calibrated against the sim is aimed nearer the top of the band: a longer landing under the same flight)
+      J.sweetT = TALL_AT; J.zoneK = J.zoneK0;
       // (second pass: a kicker with no calibration of its own, Shuffle's, aims its full tuck a little higher up the landing: the sim's rider can be
       // 0.1 of the landing off the model there, and a rider who holds Jump from the landing above comes down 0.05 deeper still)
-      var FAT = J.cal ? FULL_AT : FULL_AT - 0.04, SPR = FAT - TALL_AT;
+      var FAT = J.fullAt || (J.cal ? FULL_AT : FULL_AT - 0.07), SPR = FAT - TALL_AT, NARROW = 0.075;
       function setK(x) { k = clamp(x, 0.25, 2.6); J.landLen = J.landLen0 * k; J.landExt = J.landExt0 * k; }
       // the tuned length again after a small change (of the landing, or of ctl): a few secant steps from the last one instead of a search from scratch
       var lastX = null, solveFull = solveLen;
       solveLen = function (tg) {
         var x0 = lastX, f0, x1, f1, x2, i, xl = fracs.lo === undefined ? 1 : fracs.lo, xh = fracs.hi === undefined ? 260 : fracs.hi;
         if (x0 !== null && x0 > xl + 0.5 && x0 < xh - 0.5) {
-          f0 = fracs(x0, 1);
+          f0 = fracs(x0, REF);
           if (f0 > -0.5 && Math.abs(f0 - tg) < 0.003) return x0;
-          x1 = clamp(x0 + ((f0 < tg) === !fracs.falling ? 1 : -1) * Math.max(0.6, 0.06 * x0), xl + 0.1, xh - 0.1); f1 = f0 > -0.5 ? fracs(x1, 1) : -1;
+          x1 = clamp(x0 + ((f0 < tg) === !fracs.falling ? 1 : -1) * Math.max(0.6, 0.06 * Math.abs(x0)), xl + 0.1, xh - 0.1); f1 = f0 > -0.5 ? fracs(x1, REF) : -1;
           for (i = 0; i < 4 && f1 > -0.5 && f0 > -0.5 && Math.abs(f1 - f0) > 1e-5; i++) {
             if (Math.abs(f1 - tg) < 0.003) { lastX = x1; return x1; }
             x2 = x1 + (tg - f1) * (x1 - x0) / (f1 - f0);
-            if (!(x2 > xl + 0.1 && x2 < xh - 0.1) || Math.abs(x2 - x1) > 0.5 * x1 + 5) break;
-            x0 = x1; f0 = f1; x1 = x2; f1 = fracs(x1, 1);
+            if (!(x2 > xl + 0.1 && x2 < xh - 0.1) || Math.abs(x2 - x1) > 0.5 * Math.abs(x1) + 5) break;
+            x0 = x1; f0 = f1; x1 = x2; f1 = fracs(x1, REF);
           }
           if (f1 > -0.5 && Math.abs(f1 - tg) < 0.003) { lastX = x1; return x1; }
         }
         lastX = solveFull(tg); return lastX;
       };
-      function air() { len = solveLen(J.sweetT); return fracs(len, 1) < -0.5 ? -1 : lastR.air; }
+      function air() { len = solveLen(J.sweetT); return fracs(len, REF) < -0.5 ? -1 : lastR.air; }
       function fitAir() {
         a1 = air(); k1 = k;
         for (it = 0; it < 7 && a1 > 0 && Math.abs(a1 / T - 1) > 0.003 && !(ctl && ctl.off && ctl.off()); it++) {
@@ -1440,12 +1456,29 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           k0 = k1; a0 = a1; setK(clamp(kn, 0.6 * k1, 1.6 * k1)); k1 = k; a1 = air();
         }
       }
+      function zone() {
+        var zl = 0.08, zh = 1, z = 1, zi, z0 = 0, g0 = 0, zn;
+        for (zi = 0; zi < 6 && s1 > 0 && Math.abs(s1 - SPR) > 0.025; zi++) {
+          if (s1 > SPR) zh = z; else zl = z;
+          // (the first step by how the spread grows with the zone, then the secant through the last two, kept inside what has been ruled out)
+          zn = zi === 0 || Math.abs(s1 - g0) < 1e-4 ? z * Math.pow(SPR / s1, 1.6) : z + (SPR - s1) * (z - z0) / (s1 - g0);
+          zn = clamp(zn, zl + 0.1 * (zh - zl), zh - 0.1 * (zh - zl));
+          z0 = z; g0 = s1; z = zn; J.zoneK = z; s1 = spread();   // (the standing rider hardly feels the zone: the landing is fitted to its air again once, below)
+        }
+        if (zi > 0) { fitAir(); s1 = spread(); }
+      }
       function spread() { len = solveLen(J.sweetT); ft = fracs(len, 0); if (ft < -0.5) return -1; ff = fracs(len, 2); return ff < -0.5 ? -1 : ff - ft; }
       if (!DESIGN || J.fixedLanding || !T) { if (!DESIGN) { J.landLen = J.landLen0; J.landExt = J.landExt0; } else setK(J.landK || 1); return solveLen(J.sweetT); }
       setK(k); fitAir();
       if (a1 < 0 || (ctl && ctl.off && ctl.off())) { J.landK = k; return len; }   // (off: the bench cannot feed this kicker; its in-run is solved next, T.add)
       s1 = spread();
-      if (ctl && s1 > 0) {
+      // Round 15: the riders are too far apart for the landing with the in-run as it is drawn: the stances count over less of it (J.zoneK, the last
+      // share of the in-run; emitJump: sStance0), which brings them together without steepening the in-run or stretching the landing. Only where
+      // they are too close together is the in-run itself changed (ctl), as in round 14.
+      if (s1 > SPR + 0.025) { zone(); ctl = null; }
+      // (the in-run is flattened or lengthened only for riders well short of that spread: a full tuck that would come down above 0.8 of the landing)
+      if (ctl && s1 > 0 && s1 < SPR - NARROW) {
+        var SPR0 = SPR; SPR = SPR0 - 0.6 * NARROW;
         lo = ctl.lo; hi = ctl.hi; q1 = ctl.get();
         for (it = 0; it < 7 && Math.abs(s1 - SPR) > 0.025; it++) {
           // (more of ctl spreads the riders further when ctl.dir is 1, less when it is -1)
@@ -1461,13 +1494,15 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
             q1 = (q0 + q1) / 2; ctl.set(q1); s1 = spread(); if (s1 < 0) break; s0 = s1 + 1;
           }
         }
+        SPR = SPR0;
         fitAir(); s1 = spread();
       }
       if (s1 > 0) {
-        // center standing tall and the full tuck on their marks by moving the sweet spot: the landing stretches under the same three flights
+        // standing tall is on its mark by construction; where the in-run could not bring the full tuck to its own, the mark moves a little (0.32 to
+        // 0.48 of the landing), which stretches or shrinks the landing under the same flights
         // (c: how much longer the fractions should be. Inside what keeps both riders well inside their bands, as near to both marks as it gets)
-        ft = Math.max(0.03, ft); c = (TALL_AT / ft + FAT / ff) / 2; lo = Math.max(0.20 / ft, 0.82 / ff); hi = Math.min(0.30 / ft, 0.91 / ff);
-        c = lo <= hi ? clamp(c, lo, hi) : (lo + hi) / 2; sw = clamp(J.sweetT * c, 0.43, 0.54);
+        ft = Math.max(0.03, ft); c = (TALL_AT / ft + FAT / ff) / 2; lo = Math.max((TALL_AT - 0.02) / ft, 0.80 / ff); hi = Math.min(Math.max(0.47, TALL_AT + 0.04) / ft, 0.905 / ff);
+        c = lo <= hi ? clamp(c, lo, hi) : (lo + hi) / 2; sw = clamp(J.sweetT * c, 0.32, Math.max(0.48, TALL_AT + 0.04));
         if (J.sweetT0) sw = clamp(sw, J.sweetT0 - 0.04, J.sweetT0 + 0.04);
         if (Math.abs(sw - J.sweetT) > 0.008) { setK(k * J.sweetT / sw); J.sweetT = sw; fitAir(); }
         else len = solveLen(J.sweetT);
@@ -1482,7 +1517,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (fresh.indexOf(sp) >= 0) return; fresh.push(sp);
       if (sp.inPitch0 !== undefined) sp.inPitch = sp.inPitch0; if (sp.inLen0 !== undefined) sp.inLen = sp.inLen0; if (sp.flatPitch0 !== undefined) sp.flatPitch = sp.flatPitch0;
       if (sp.landLen0 !== undefined) { sp.landLen = sp.landLen0; sp.landExt = sp.landExt0; }
-      sp.landK = undefined; sp.checkPart = undefined;
+      sp.landK = undefined; sp.checkPart = undefined; sp.checkStick = undefined; sp.zoneK = sp.zoneK0;
       if (PARK._cal) { sp.cal = PARK._cal[park.id + ':' + sp.id] || sp.cal; if (PARK._cal[park.id + ':' + sp.id + ':air']) sp.air = PARK._cal[park.id + ':' + sp.id + ':air']; }   // (the calibration harness, test/v8_tuck.js cal)
     }
     T.add = function (sec, nx) {
@@ -1490,19 +1525,20 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (sec.type === 'jump' && sec.spec && !sec.spec.ridge) reset(sec.spec);
       if (nx && nx.type === 'jump' && nx.spec && !nx.spec.ridge) reset(nx.spec);
       // (a rider comes out of a rail garden or off a pump track having turned: 0.4 m/s slower than the straight line, measured on the lane-riding bots)
-      if (DESIGN && (sec.type === 'jump' || sec.type === 'bleed' || sec.type === 'run') && (prevType === 'rails' || prevType === 'rollers' || prevType === 'stairs')) { sts = sts.map(function (z) { return { s: z.s, v: Math.max(1, z.v - 0.35) }; }); st = sts[1]; }
+      if (DESIGN && (sec.type === 'jump' || sec.type === 'bleed' || sec.type === 'run') && (prevType === 'rails' || prevType === 'rollers' || prevType === 'stairs')) { sts = sts.map(function (z) { return { s: z.s, v: Math.max(1, z.v - 0.35) }; }); st = sts[REF]; }
       prevType = sec.type;
       if (sec.type === 'dropin') len = solve(1, 90, 14, function (x) { return speedEnd(sec, q, x); }, sec.speed, true);
       else if (sec.type === 'bleed' && sec.feed && nx && nx.type === 'jump' && nx.spec.inLen !== undefined) {
         // slowed down just enough to come down on the sweet spot of the kicker that follows, whose in-run is fixed. If even the shortest
         // bleed leaves the rider short of it, the bleed stays short and that kicker's in-run is lengthened instead.
         lo = sec.minLen || 2; hi = sec.maxLen || 160;
-        var feedFrac = function (x, mode) { back(q); lay(sec, x); var o = lay(nx, nx.spec.inLen), r = rideOn(t.ys, snow, stOf(mode), o.jump.sLandEnd + 1, o.jump, POP, R, mode === undefined ? DM : mode); lastO = o; lastR = r; return r.ok && r.frac !== null ? r.frac : -1; };
-        var tg = DESIGN ? SWEET : nx.spec.target, fr = function (x, mode) { return feedFrac(x, mode); }; fr.L = function () { return lastO.jump.sLandEnd - lastO.jump.sKnuckle; }; fr.lo = lo; fr.hi = hi; fr.falling = true;
+        // (round 15: one length x for both. x >= lo: the bleed is x long and the in-run as drawn; below lo the bleed stays at its shortest and the
+        // in-run grows by the difference. The landing spot falls steadily with x across both, so the fit never has to give up on a bench part-way)
         var nsp = nx.spec; if (nsp.inLen0 === undefined) nsp.inLen0 = nsp.inLen;
-        len = fitLanding(nsp, function (tgJ) { if (DESIGN) tg = tgJ; if (feedFrac(lo) <= tg) { freeIn = nx; return lo; } freeIn = null; return solve(lo, hi, 30, feedFrac, tg, false); }, fr,
-          { lo: 2, hi: 90, dir: 1, eps: 0.5, get: function () { return nsp.inLen; }, set: function (x) { nsp.inLen = x; }, off: function () { return freeIn === nx; } });
-        if (freeIn === nx) nsp.inLen = nsp.inLen0;   // (a fed kicker: the longer its own in-run, the further apart the stances)
+        var FEED_MORE = 140, feedFrac = function (x, mode) { back(q); nsp.inLen = nsp.inLen0 + Math.max(0, lo - x); lay(sec, Math.max(lo, x)); var o = lay(nx, nsp.inLen), r = rideOn(t.ys, snow, stOf(mode), o.jump.sLandEnd + 1, o.jump, POP, R, mode === undefined ? DM : mode); lastO = o; lastR = r; return r.ok && r.frac !== null ? r.frac : -1; };
+        var tg = DESIGN ? SWEET : nx.spec.target, fr = function (x, mode) { return feedFrac(x, mode); }; fr.L = function () { return lastO.jump.sLandEnd - lastO.jump.sKnuckle; }; fr.lo = lo - FEED_MORE; fr.hi = hi; fr.falling = true;
+        len = fitLanding(nsp, function (tgJ) { if (DESIGN) tg = tgJ; return solve(lo - FEED_MORE, hi, 30, feedFrac, tg, false); }, fr, null);
+        nsp.inLen = nsp.inLen0 + Math.max(0, lo - len); len = Math.max(lo, len); freeIn = null;
       }
       else if (sec.type === 'bleed') len = Math.max(sec.minLen || 0, solve(2, sec.maxLen || 120, 50, function (x) { return speedEnd(sec, q, x); }, sec.speed, false));
       else if (sec.type === 'run' && !sec.len) {
@@ -1537,14 +1573,21 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (sec.type !== 'finish') {
         if (DESIGN) {
           var stsIn = sts, r3 = [0, 1, 2].map(function (md) { return rideOn(t.ys, snow, sts[md], o.s1 - 1, o.jump && !o.jump.flat ? o.jump : null, POP, R, md); });
-          sts = r3.map(function (q3) { return { s: q3.s, v: q3.ok ? q3.v : 0.5 }; }); r = r3[1]; st = sts[1];
+          sts = r3.map(function (q3) { return { s: q3.s, v: q3.ok ? q3.v : 0.5 }; }); r = r3[REF]; st = sts[REF];
           if (o.jump && !o.jump.flat) {
             // the speed check, from standing tall's speed at the top: how much of the in-run it is held over, to come down just over the knuckle
-            var cj = sec.spec, cLo = 0.02, cHi = 1, ci, rc;
-            for (ci = 0; ci < 7; ci++) { cj.checkPart = (cLo + cHi) / 2; rc = rideOn(t.ys, snow, stsIn[0], o.jump.sLandEnd + 1, o.jump, POP, R, 3); if (rc.ok && rc.frac !== null && rc.frac > (cj.type === 'stepdown' ? 0.15 : clamp(CHECK.past / (o.jump.sLandEnd - o.jump.sKnuckle), 0.045, 0.09))) cLo = cj.checkPart; else cHi = cj.checkPart; }
-            cj.checkPart = (cLo + cHi) / 2; rc = rideOn(t.ys, snow, stsIn[0], o.s1 - 1, o.jump, POP, R, 3);
+            var cj = sec.spec, cLo = 0.02, cHi = 1, ci, rc, cAim = cj.type === 'stepdown' ? 0.15 : clamp(CHECK.past / (o.jump.sLandEnd - o.jump.sKnuckle), 0.045, 0.09);
+            cj.checkStick = CHECK.stick;
+            for (ci = 0; ci < 7; ci++) { cj.checkPart = (cLo + cHi) / 2; rc = rideOn(t.ys, snow, stsIn[0], o.jump.sLandEnd + 1, o.jump, POP, R, 3); if (rc.ok && rc.frac !== null && rc.frac > cAim) cLo = cj.checkPart; else cHi = cj.checkPart; }
+            cj.checkPart = (cLo + cHi) / 2;
+            if (cj.checkPart > 0.9) { // (round 15: the whole in-run at CHECK.stick is not enough to come down on the knuckle from standing tall's mark: over CHECK.long of it, a harder pull)
+              cj.checkPart = CHECK.long; cLo = CHECK.stick; cHi = CHECK.max;   // (sim.js, round 15: a pull past 45% that starts under 3 s from a lip waits 0.9 s before it checks)
+              for (ci = 0; ci < 7; ci++) { cj.checkStick = (cLo + cHi) / 2; rc = rideOn(t.ys, snow, stsIn[0], o.jump.sLandEnd + 1, o.jump, POP, R, 3); if (rc.ok && rc.frac !== null && rc.frac > cAim) cLo = cj.checkStick; else cHi = cj.checkStick; }
+              cj.checkStick = (cLo + cHi) / 2;
+            }
+            rc = rideOn(t.ys, snow, stsIn[0], o.s1 - 1, o.jump, POP, R, 3);
             sec.spec.fit = { check: rc.frac, tall: r3[0].frac, half: r3[1].frac, full: r3[2].frac, vCheck: rc.lipSpeed, vTall: r3[0].lipSpeed, vHalf: r3[1].lipSpeed, vFull: r3[2].lipSpeed, efh: [r3[0].efh, r3[1].efh, r3[2].efh], efhCheck: rc.efh,
-              checkStick: CHECK.stick, checkPart: cj.checkPart, checkUntil: rc.uCheck || 0, air: r3[1].air, airs: [rc.air, r3[0].air, r3[1].air, r3[2].air], airWant: sec.spec.air, target: sec.spec.sweetT || SWEET, landK: sec.spec.landK, inPitch: sec.spec.inPitch };
+              checkStick: cj.checkStick, checkPart: cj.checkPart, checkUntil: rc.uCheck || 0, air: r3[REF].air, ref: r3[REF].frac, airs: [rc.air, r3[0].air, r3[1].air, r3[2].air], airWant: sec.spec.air, target: sec.spec.sweetT || SWEET, landK: sec.spec.landK, inPitch: sec.spec.inPitch, zoneK: sec.spec.zoneK === undefined ? 1 : sec.spec.zoneK };
           }
         } else { r = rideOn(t.ys, snow, st, o.s1 - 1, o.jump || null, POP, R, DM); st = { s: r.s, v: r.ok ? r.v : 0.5 }; sts = [st, st, st]; }
         if (!r.ok) T.ok = false;
@@ -1661,7 +1704,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     var C = { DS: DS, id: park.id, name: park.name, level: park.level, theme: park.theme, blurb: park.blurb, kind: 'park', params: P, marks: A.marks, length: A.length, ref: ref,
       halfWidth: park.halfWidth, fenceX: park.halfWidth + 6.5, format: park.format || 'run', natural: !!park.natural, snow: A.snow, fence: !park.natural };
     // (round 14, second pass: where the stances count in full, see PHYS.zone: from the top of an in-run to its lip)
-    C.stanceZone = function (s) { var z = 0, i, j, q; for (i = 0; i < (C.jumps || []).length; i++) { j = C.jumps[i]; if (j.local) continue; q = s <= j.sLip + 1 ? clamp((s - (j.sZone0 - 1)) / 1, 0, 1) : 0; if (q > z) z = q; } return PHYS.OFF_RUN + (1 - PHYS.OFF_RUN) * z; };
+    C.stanceZone = function (s) { var z = 0, i, j, q; for (i = 0; i < (C.jumps || []).length; i++) { j = C.jumps[i]; if (j.local) continue; q = s <= j.sLip + 1 ? clamp((s - ((j.sStance0 === undefined ? j.sZone0 : j.sStance0) - 1)) / 1, 0, 1) : 0; if (q > z) z = q; } return PHYS.OFF_RUN + (1 - PHYS.OFF_RUN) * z; };
     // (third pass: below the last kicker of a park the run-out is left a little slow (slowOut: extra drag, kv), from the end of the landing on: it
     // takes back the speed the apron's extra drop gives, so the park's top speed is not up. Not a patch: nothing is drawn differently.)
     var slowOuts = null;
@@ -1696,7 +1739,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     // runs on down the out-run until the out-run has eased to 25 degrees (sSide): the steep bottom of a landing, and the extension of a stretched one,
     // are part of the built feature instead of a band across the whole slope, so the snow beside a kicker (where the tow climbs, and where a rider
     // who goes round it rides) stays at the chord's pitch, under about 30 degrees. Drops (cliffs, pillows) keep their faces across the slope.
-    var EASE = Math.tan(25 * DEG);
+    var EASE = Math.tan(25 * DEG), FLANK_ROLL = 4, FLANK_DEG = 33;
     function sideEnd(j) {
       if (park.natural || (j.spec.type && j.spec.type !== 'kicker')) return j.sBuilt;
       var s = j.sBuilt; while (s < j.sZone1 - 0.5 && -profSlope(ys, s) > EASE) s += 0.25;
@@ -1705,7 +1748,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     C.jumps = A.jumps.map(function (j, i) {
       var J = j.spec, r = ref.jumps[i] || {}, o, sSide = sideEnd(j);
       o = { id: J.id, name: J.name, feet: J.feet, color: J.color, x: J.x, halfW: J.halfW, side: J.side,
-        sZone0: j.sZone0, sTrans: j.sTrans, yTrans: j.yTrans, sLip: j.sLip, yLip: j.yLip, sKnuckle0: j.sKnuckle0, sKnuckle: j.sKnuckle,
+        sZone0: j.sZone0, sStance0: j.sStance0, sTrans: j.sTrans, yTrans: j.yTrans, sLip: j.sLip, yLip: j.yLip, sKnuckle0: j.sKnuckle0, sKnuckle: j.sKnuckle,
         yKnuckle: j.yKnuckle, sLandEnd: j.sLandEnd, yLandEnd: j.yLandEnd, sZone1: j.sZone1,
         takeoffDeg: J.takeoff, landingDeg: J.landing, deck: J.deck, lipH: J.lipH, type: J.type || 'kicker', drop: J.drop || 0, faceDeg: J.face || FACE, packed: !!J.packed,
         sSide: sSide, chordSlope: (profY(ys, sSide) - j.yTrans) / (sSide - j.sTrans),   // (sSide: where the snow beside it rejoins the hill)
@@ -1725,6 +1768,21 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         o.besideY = function (s) { var fq = (s - j.sTrans) / 0.5, iq = Math.floor(fq); return iq < 0 ? sm[0] : iq >= n - 1 ? sm[n - 1] : sm[iq] + (sm[iq + 1] - sm[iq]) * (fq - iq); };
       })();
       o.sFlare0 = j.sKnuckle0; o.sFlare1 = j.sKnuckle + Math.min(7, 0.2 * (j.sLandEnd - j.sKnuckle)); o.landSide = J.side;
+      // Round 15, the snow beside a step-down. Its table stands on a hill that falls away, so the chord above dropped 3.4 m at 25 degrees from the foot
+      // of the takeoff and ended on the flat, lowered copy of the table: a pit. A rider who went round the table at 13 to 18 m/s flew off the break,
+      // landed flat in it and crashed, every time (Pro Line's 70, both sides). Now the snow beside carries on at the pitch of the in-run to FLANK_ROLL m
+      // above the end of the deck, rolls over from there (a parabola, as round as fits) and runs into the landing with its own pitch at FLANK_DEG
+      // at most: a roll with the landing under it. The landing flares from there (sFlare0), and is the whole width of the run below.
+      if (J.type === 'stepdown') (function () {
+        var sl = (j.yTrans - profY(ys, j.sTrans - 2)) / 2, sR = j.sKnuckle0 - FLANK_ROLL, lo = 0, hi = 0.08, it, k, sX, tMax = Math.tan(FLANK_DEG * DEG);
+        function fl(k2, s) { var u = Math.max(0, s - sR); return j.yTrans + sl * (s - j.sTrans) - k2 * u * u; }
+        function cross(k2) { for (var s = sR + 0.5; s <= j.sLandEnd; s += 0.25) if (fl(k2, s) >= profY(ys, s)) return s; return null; }
+        if (cross(0) === null) return; // (the hill never meets the landing: left as it was)
+        for (it = 0; it < 24; it++) { k = (lo + hi) / 2; sX = cross(k); if (sX !== null && 2 * k * (sX - sR) - sl <= tMax) lo = k; else hi = k; }
+        sX = cross(lo);
+        o.flankY = function (s) { return fl(lo, s); }; o.flankY.sMerge = sX; o.flankY.sRoll = sR; o.flankY.k = lo;
+        o.sFlare0 = sX - 1; o.sFlare1 = sX + 6;
+      })();
       o.halfWAt = function (s) { return s <= o.sFlare0 ? o.halfW : o.halfW + (o.landHalfW - o.halfW) * smooth(o.sFlare0, o.sFlare1, s); };
       o.sideAt = function () { return o.side; };
       o.sSweet = j.sKnuckle + 0.45 * (j.sLandEnd - j.sKnuckle); o.sweet = [j.sKnuckle + 0.4 * (j.sLandEnd - j.sKnuckle), j.sKnuckle + 0.5 * (j.sLandEnd - j.sKnuckle)];
@@ -1936,7 +1994,9 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         j = C.jumps[i];
         if (!j.ridge && !j.local && s > j.sTrans && s < sBuilt[i]) {
           var m = jmask(Math.abs(x - j.x), s > j.sFlare0 ? j.halfWAt(s) : j.halfW, j.side);
-          if (m < 1) { var yc = Math.max(j.yTrans + j.chordSlope * (s - j.sTrans), Math.min(j.besideY(s), y)); y = yc + (y - yc) * m; } // (round 11: the snow beside is filled so no side wall is taller than a 40 degree bank of its width)
+          if (m < 1) { var yc = Math.max(j.yTrans + j.chordSlope * (s - j.sTrans), Math.min(j.besideY(s), y));
+            if (j.flankY) yc = s >= j.flankY.sMerge ? y : Math.min(y, j.flankY(s)); // (round 15: beside a step-down, see flankY)
+            y = yc + (y - yc) * m; } // (round 11: the snow beside is filled so no side wall is taller than a 40 degree bank of its width)
           if (j.type === 'channel' && m > 0) { var dT = Math.abs(s - ((j.gap.s0 + j.gap.s1) / 2 + j.gap.skew * (x - j.x))); if (dT < j.gap.half + j.gap.wall) y -= m * j.gap.depth * (dT <= j.gap.half ? 1 : 1 - smooth(0, 1, (dT - j.gap.half) / j.gap.wall)); }
           break;
         }
@@ -4089,7 +4149,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   function qUp(v) { return Math.ceil(v / Q - 1e-6) * Q; }
   function hq(h) { return h <= 0.5 ? h : 0.5 + Math.round((h - 0.5) / HSTEP) * HSTEP; }
   function rampLen(def) { return def.ramp || 3.6 + 3.2 * Math.max(0, def.h - 0.5); }
-  var END_MIN = 0.36, END_MAX = 1.72, H_MAX = 2.05, MIN_H = 0.2;   // limits on a rail's height above the snow (the tallest and lowest the hand-built parks use; an end lower than END_MIN leaves no air to square the skis up)
+  var END_MIN = 0.36, END_MAX = 1.72, H_MAX = 2.05, MIN_H = 0.2, HALF_TOP = 0.68;   // limits on a rail's height above the snow (the tallest and lowest the hand-built parks use; an end lower than END_MIN leaves no air to square the skis up)
 
   // heights above the snow along a straight pitch: where the rail ends, its lowest and highest points, and its length down the hill
   function shapeOf(def, pitch) {
@@ -4542,14 +4602,15 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (j.local) return;                                             // (a side hit: not on the main line)
       var rj = ref.jumps[q]; if (!rj) { bad.push(j.id + ' never reached'); return; }
       if (j.flat) return;                                              // (a hip or a spine: no table to fit)
-      // round 14: every kicker is fitted to the float and the four design riders (course.js, fitLanding): the half tuck on the sweet spot, standing
-      // tall a quarter of the way down the landing, the full tuck at the bottom of it and short of its end, and none of them slammed
+      // round 15: every kicker is fitted to the float and the four design riders (course.js, fitLanding): standing tall, the rider most players are,
+      // on its mark a third of the way down the landing, the full tuck at the bottom of it and short of its end, and none of them slammed
       var ft = j.fit; if (!ft || typeof ft.half !== 'number' || typeof ft.tall !== 'number' || typeof ft.full !== 'number') { bad.push(j.id + ' was not fitted'); return; }
-      if (Math.abs(ft.half - (ft.target || 0.48)) > 0.05) bad.push(j.id + ' half tuck lands at ' + ft.half.toFixed(2) + ' of the landing, wanted ' + (ft.target || 0.48).toFixed(2));
-      if (ft.tall < 0.16) bad.push(j.id + ' standing tall lands at ' + ft.tall.toFixed(2) + ': too near the knuckle');
-      if (ft.tall > 0.35) bad.push(j.id + ' standing tall lands at ' + ft.tall.toFixed(2) + ': too deep');
+      if (Math.abs(ft.tall - (ft.target || 0.39)) > 0.05) bad.push(j.id + ' standing tall lands at ' + ft.tall.toFixed(2) + ' of the landing, wanted ' + (ft.target || 0.39).toFixed(2));
+      if (ft.tall < 0.30) bad.push(j.id + ' standing tall lands at ' + ft.tall.toFixed(2) + ': too near the knuckle');
+      if (ft.tall > 0.52) bad.push(j.id + ' standing tall lands at ' + ft.tall.toFixed(2) + ': too deep');
       if (ft.full > 0.94) bad.push(j.id + ' full tuck lands at ' + ft.full.toFixed(2) + ': too deep');
       if (ft.full < 0.76) bad.push(j.id + ' full tuck lands at ' + ft.full.toFixed(2) + ': short of the bottom');
+      if (ft.half > HALF_TOP) bad.push(j.id + ' half tuck lands at ' + ft.half.toFixed(2) + ': too deep');   // (round 15: the stick-forward rider pushes under 11 m/s. On a slow in-run straight out of the gate it comes down where the full tuck does, past the top of its band: seed 77's first layout, 0.77 in the sim)
       if (Math.abs(ft.air / ft.airWant - 1) > 0.02) bad.push(j.id + ' floats ' + ft.air.toFixed(2) + ' s, wanted ' + ft.airWant.toFixed(2));
       if (Math.max(ft.efh[0], ft.efh[1], ft.efh[2]) > 3.3) bad.push(j.id + ' lands hard: ' + Math.max(ft.efh[0], ft.efh[1], ft.efh[2]).toFixed(2));
       if (j.halfW + j.side > C.halfWidth - 0.8) bad.push(j.id + ' is wider than the park');
@@ -4630,7 +4691,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     if (!items.some(function (q) { return q.t !== 'rail'; })) items[4] = DRESS[4];   // (always something that stands beside an in-run: a side hit, a booter or bonk posts)
     items.push({ t: 'bank', kind: 'catedge', name: 'Cat-Track Edge', len: 34, h: 1.5, w: 3.0, shelf: 2, out: 0.6, xs: [17, 15, 19], edge: true, vMax: 40 },   // (and an edge to pop off where the out-runs are fast,
       { t: 'jib', name: 'Bonk Post', jib: 'bonk', n: 1 });                                                                     //  and a post for the tight spots)
-    return { xs: [7, 10, 11.5, 13.5, 16], space: 5, items: items, maxRails: 36, laneIn: 22, lane: 3.2 };   // (the renderer's budget: a few more rails at most)
+    return { xs: [7, 10, 11.5, 13.5, 16], space: 5, items: items, maxRails: 36, laneIn: 20, lane: 3.2 };   // (the renderer's budget: a few more rails at most)
   }
   PARK.buildShuffle = function (opts) {
     var seed = seedOf(opts), attempt, Dn = null, C = null, chk = null, log = [];
@@ -4999,6 +5060,16 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   var WIND_KEEP = 0.6;       // the wind-up stays in the body this long after standing up
   var S_LO = 250 * DEG, S_HI = 700 * DEG;  // twist rate that can be thrown with no wind-up / a full wind-up (rad/s)
   var F_LO = 230 * DEG, F_HI = 425 * DEG;  // the same for flips
+  // Round 15: the float cut of round 14 (PARK.PHYS.FLOAT, the kickers' air as a share of round 13's) took the same share out of every trick: the same
+  // wind-up and the same thumb turned 5 to 12% less before the snow, so tricks that fitted came down short. Off a park kicker, three things give it back
+  // without any body turning faster than the fastest of round 13:
+  //  - a held spin is carried a little taller (SPIN_U: the tuck, was 0.5): the twist runs 5% quicker through the middle of the air and speeds up less as
+  //    the legs reach for the snow (the peak, at the touchdown, is what it was);
+  //  - a part wind-up gives a little more of what a full one gives (w + WIND_GAIN w (1 - w): twist up to 5%, flip up to 4% more around half a wind-up,
+  //    nothing more with none or a full one);
+  //  - a soft landing on the roll of the knuckle (under KNUCKLE_SOFT m of equivalent fall, about a sweet-spot landing of round 13) counts as the landing:
+  //    the player may choose it (round 14), so it can be stomped. Harder, it is short as before, and past the heavy mark it is knuckled.
+  var WIND_GAIN_S = 0.2, WIND_GAIN_F = 0.25, KNUCKLE_SOFT = 1.6, SPIN_U = 0.35;
   var S_AIR = 230 * DEG, F_AIR = 175 * DEG; // what can still be started in the air with no momentum behind it
   var S_RAIL_MAX = 900 * DEG;              // quick turns of the skis getting on and off rails
   var Q_VMAX = 1400 * DEG, Q_LEAD = 0.07, Q_EASE = 0.05, Q_JERK = 150000 * DEG, Q_NAT = 2.5, Q_FIX = 0.07; // round 12, quick turns: the top rate, how long before the contact the turn is done, how soon a push reaches the rate asked for (s), how fast the push builds (rad/s^3)
@@ -5011,13 +5082,15 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   // to finish RS_LEAD before the contact. What the air does not leave time for is not done: the skis arrive short (or still turning).
   var RS_LO = 450 * DEG, RS_HI = 720 * DEG, RS_AUTO = 560 * DEG, RS_LATE = 260 * DEG, RS_SWAP = 520 * DEG, RS_SET = 0.2;
   var RS_AU = 12000 * DEG, RS_AD = 9000 * DEG, RS_TU = 0.065, RS_TD = 0.07, RS_LEAD = 0.03;
-  var SKATE_UP_V = 1.5, STEP_W = 95 * DEG, BOARD_PUSH_V = 7, BOARD_PUSH_A = 2.8, PIV_V = 2.6, PIV_T = 0.5, PIV_TURN = 28 * DEG, PIV_VF = 1.7; // round 13, getting going: skating back up the course is allowed up to this pace (m/s); the skis stepped round at a crawl (rad/s); a snowboard's back-foot push tops out at BOARD_PUSH_V, with BOARD_PUSH_A from rest; the pivot run below PIV_V: one hop every PIV_T s, turning the board PIV_TURN each and bringing it to PIV_VF along its nose
+  var PUSH_K = 1.3, PUSH_KD = 1.1, SKATE_UP_V = 1.7, STEP_W = 95 * DEG, BOARD_PUSH_V = 7, BOARD_PUSH_A = 3.1, PIV_V = 2.6, PIV_T = 0.5, PIV_TURN = 28 * DEG, PIV_VF = 1.7; // round 13, getting going: skating back up the course is allowed up to this pace (m/s); the skis stepped round at a crawl (rad/s); a snowboard's back-foot push tops out at BOARD_PUSH_V, with BOARD_PUSH_A from rest; the pivot run below PIV_V: one hop every PIV_T s, turning the board PIV_TURN each and bringing it to PIV_VF along its nose
   var LOCK_OK = 35 * DEG, LOCK_MAX = 55 * DEG, END_T = 0.3, PRESS_OUT_T = 0.45; // (the press carried on into a butter on the snow after a press out: at least this long) // round 13: skis this far off the rail's line-up as they come down on it lock; up to LOCK_MAX the lock is sketchy; further off they slip off
   var SWAP_T = 0.46;         // round 13: a switch-up is a real little hop: the pop off the rail gives about this much air (s), so its 180 has time to ease in and out
   var THROW_T = 0.4;         // (since round 11 only quick turns on and off rails, hops and the halfpipe's oop set) the wind-up unwinds over this long
   // round 11: the set is the lip. The snow can turn the body until the tails of the skis have left it: SET_LEN of travel past the boots reaching the lip
   // (0.9 m of ski behind the boot, and the 0.1 m before the lip at which the throw is let go), at the speed of the takeoff, never under SET_MIN nor over SET_MAX
   var SET_LEN = 1.0, SET_MIN = 0.07, SET_MAX = 0.14;
+  var RAIL_AP_S = 9, RAIL_AP_X = 3, RAIL_FLIP_T = 0.9, RAIL_FLIP_WIND = 0.35, RAIL_FLIP_Y = 0.6; // round 15: see takeoff
+  var SET_KEEP = 0.8, TIP_PHI = 2 * DEG; // round 15: see directAir
   var BLD_MIN = 0.1;         // round 12: however late in the set the thumb arrives, the push it starts takes at least this long to build (s)
   var SH_SET = 0.35;         // the arms at the lip: out wide for the throw (0 spread eagle .. 1 wrapped); the spin quickens as they come in, on the momentum it left with
   var LAY_CAP = 1.25;        // a laid-out backflip is thrown with the whole body as the lever: this much more momentum than a tucked set can find
@@ -5079,7 +5152,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   //    a small change of line (a quarter of the stick is under 0.1 g at 20 m/s; it was 0.21 g) and all the way is still the whole carve; and the edge
   //    builds by what is asked (second pass): a small push over 1 / STEER_KF s, a large one (STEER_B0 to STEER_B1 of the curved stick) over 1 / STEER_KB s,
   //    and letting go or reversing rolls off it as fast as ever (STEER_K).
-  var PIV_W = 110 * DEG, PIV_G = 10.1, PIV_A0 = 50 * DEG, PIV_A1 = 85 * DEG, STEER_V0 = 1.6, STEER_V1 = 14, STEER_V2 = 19, STEER_EXPOS = 0.7, STEER_EXPO0 = 0.45, STEER_EXPO = 0.7, STEER_K = 7.5, STEER_KF = 3.8, STEER_KB = 5.2, STEER_B0 = 0.25, STEER_B1 = 0.7;
+  var PIV_W = 110 * DEG, PIV_G = 10.1, PIV_A0 = 50 * DEG, PIV_A1 = 85 * DEG, PIV_A2 = 150 * DEG, PIV_A3 = 175 * DEG, STEER_V0 = 1.6, STEER_V1 = 14, STEER_V2 = 19, STEER_EXPOS = 0.7, STEER_EXPO0 = 0.45, STEER_EXPO = 0.7, STEER_K = 7.5, STEER_KF = 3.8, STEER_KB = 5.2, STEER_B0 = 0.25, STEER_B1 = 0.7, STEER_EB = 0.05, LIP_T0 = 0.9, LIP_T1 = 1.3; // (round 15: STEER_EB, the band of the edge either side of flat over which a reversing edge goes from the roll-off rate to the build rate, so the rate has no step where the skis roll through flat; LIP_T0 to LIP_T1, s before a lip: crouched for a takeoff the stick is read as in round 13, see stepGround)
   function carveShare(v) { var c = clamp(Math.min(v / TURN_R, TURN_G / Math.max(v, 0.5)), 0.3, 1.6); return c / Math.max(c, Math.min(PIV_W * M.smooth(STEER_V0, 3, v), lerp(PIV_G, TURN_G, M.smooth(5.5, 7.5, v)) / Math.max(v, 0.5))); } // the round 13 carve rate over the rate the stick has now (1 from 7.7 m/s up)
   function stickExpo(v) { return lerp(lerp(STEER_EXPOS, STEER_EXPO0, M.smooth(4, 8, v)), STEER_EXPO, M.smooth(STEER_V1, STEER_V2, v)) * M.smooth(STEER_V0, 2.5, v); } // e of the stick's curve at this speed
   // Round 14, the speed check: the stick pulled back with Jump up, a real skier's check (the skis thrown a little across and back; a wedge when slow).
@@ -5087,8 +5160,8 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   // times the snow's grip off the groomed; nothing inside CHECK_DEAD of the middle; all of it from CHECK_V1 m/s up and none by CHECK_V0 (it never stops
   // the rider: the Brake button does). It builds over about 1 / CHECK_RATE s, and shows on the snow (spray, the sound of the edges) as CHECK_SNOW of a
   // full Brake does. Jump held is never a check: the tuck stays the fastest stance.
-  var CHECK_A = 0.35 * G, CHECK_DEAD = 0.05, CHECK_V0 = 2, CHECK_V1 = 3, CHECK_RATE = 14, CHECK_SNOW = 0.45;
-  var LINE_S0 = 26, LINE_S1 = 34, LINE_X0 = 3.5, LINE_X1 = 5; // round 14: where the stick is read straight on the way to a rail (m above its ramp, m to its side): see stepGround
+  var CHECK_A = 0.35 * G, CHECK_DEAD = 0.05, CHECK_V0 = 2, CHECK_V1 = 3, CHECK_RATE = 14, CHECK_SNOW = 0.45, CHECK_LAND = 1.2, CHECK_REL = 0.25, CHECK_SET = 0.9, CHECK_SETZ = 3, CHECK_HARD = 0.45; // (round 15: CHECK_RATE is now the natural frequency of a critically damped build, 63% in about 0.15 s with no step in the deceleration; after a landing the check waits CHECK_LAND s or until the stick has come forward of CHECK_REL)
+  var LINE_S0 = 26, LINE_S1 = 34, LINE_X0 = 3.5, LINE_X1 = 5, HOLD_X0 = 1.74, HOLD_S0 = 13.5; // round 14: where the stick is read straight on the way to a rail (m above its ramp, m to its side): see stepGround
   var CRAWL_V = 4;           // v8, open mountain: below this speed, with the stick centered on a slope, the skis drift round to the fall line (nobody stays stuck in a traverse at a crawl)
   var RAG_SINK = 1.0;        // v8: a body that falls in deep snow sinks into it and is held: friction added per meter of snow depth (powder, 0.34 m: +0.34), so a tumble down a 40 degree powder face comes to rest
   var GLANCE_VN = 4.5;       // v8: a rock or a building wall met at a shallow angle is a glancing blow (speed lost, a stumble) unless the speed into it is over this (m/s)
@@ -5209,12 +5282,16 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   }
   // What the stick is asking for, by direction: across = spin; toward the tips or tails = flip; the diagonals = off axis
   // (nearer the side: cork or bio; nearer the flip: rodeo or misty). With the loop input held: a side flip (Lincoln loop).
+  // Round 15 (the owner: "it's a little too hard to get into an off axis rotation instead of flip or straight spin on the jumps"): the diagonals are wider
+  // (OFF_A0 to OFF_A1 degrees from the side; they were 24 to 70) and count from OFF_M of the stick's travel (0.5). The side (a flat spin) keeps 20 degrees
+  // either way and the flip 16, so both are still easy to mean.
+  var OFF_A0 = 20, OFF_A1 = 74, OFF_M = 0.42;
   function stickZone(sxL, sy, loop) {
     var ax = Math.abs(sxL), ay = Math.abs(sy), m = Math.sqrt(ax * ax + ay * ay);
-    if (m < 0.5) return m > 0.25 && ax > 0.25 ? 'spin' : '';
     var phi = Math.atan2(ay, ax) / DEG;
+    if (m < 0.5) return m >= OFF_M && phi >= OFF_A0 + 6 && phi < OFF_A1 - 6 ? 'off' : m > 0.25 && ax > 0.25 ? 'spin' : ''; // (round 15: a diagonal pushed a little short of half way is still a diagonal)
     if (loop && phi < 32) return 'loop';
-    return phi < 24 ? 'spin' : phi < 70 ? 'off' : 'flip';
+    return phi < OFF_A0 ? 'spin' : phi < OFF_A1 ? 'off' : 'flip';
   }
   function axisOf(r) {
     var th = r.theta * DEG, s = r.sg || 1;
@@ -5396,7 +5473,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       var s0 = C.marks.start;
       st = {
         t: 0, run: 'ready', runT: 0, mode: 'ground', inPipe: false, pp: null, hp: 0,
-        pos: [0, C.H(0, -s0), -s0], vel: [0, 0, 0], heading: 0, sw: false, N: G, steerS: 0, pivotT: 0, pivotDir: 1, rec: null, omega: 0, latA: 0, latS: 0, gf: 1, turnMem: 0,
+        pos: [0, C.H(0, -s0), -s0], vel: [0, 0, 0], heading: 0, sw: false, N: G, steerS: 0, pivKs: 1, pivotT: 0, pivotDir: 1, rec: null, omega: 0, latA: 0, latS: 0, gf: 1, turnMem: 0,
         q: [0, 0, 0, 1], up: [0, 1, 0],
         crouch: 0, crouchT: 0, jumpWas: false, brake: 0, low: 0, skate: 0, skatePhase: 0, afterbang: 0,
         wind: 0, windKeep: 0, press: 0, pressT: 0, pressDir: 0, hopDir: 1, pumpT: 0, styleSeed: 0,
@@ -5420,16 +5497,20 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // (round 14, second pass: at speed how fast the edge builds depends on what is asked. Rolling off an edge, or back through the middle to the other one,
       // is as quick as it ever was (STEER_K); a large, deliberate push builds in about 1 / STEER_KB s; only a small one builds slowly (STEER_KF), which is
       // what keeps the thumb's noise off the line.)
-      var kUp = lerp(STEER_KF, STEER_KB, M.smooth(STEER_B0, STEER_B1, Math.abs(steerIn))), kS = steerIn * b.steerS < 0 || Math.abs(steerIn) < Math.abs(b.steerS) ? STEER_K : kUp;
-      b.steerS += (steerIn - b.steerS) * Math.min(1, h * lerp(STEER_K, kS, M.smooth(STEER_V1, STEER_V2, vS)) * sn.steer * HND.steer * (1 + (b.steerK || 0))); // (steerK: deep snow, the top of the bounce between two turns, where the skis pivot lightly)
+      var kUp = lerp(STEER_KF, STEER_KB, M.smooth(STEER_B0, STEER_B1, Math.abs(steerIn))), sOn = b.steerS * (steerIn > 0 ? 1 : steerIn < 0 ? -1 : 0), kS = sOn > 0 && Math.abs(steerIn) < Math.abs(b.steerS) || !steerIn ? STEER_K : lerp(STEER_K, kUp, M.smooth(-STEER_EB, STEER_EB, sOn)); // (round 15: reversing, the rate eases from STEER_K to the build rate across STEER_EB either side of flat instead of stepping as the skis pass it: the yaw jerk of an S turn at 20 m/s is a third of what it was)
+      b.steerS += (steerIn - b.steerS) * Math.min(1, h * lerp(STEER_K, kS, M.smooth(STEER_V1, STEER_V2, vS) * (1 - (b.lipK || 0))) * sn.steer * HND.steer * (1 + (b.steerK || 0))); // (steerK: deep snow, the top of the bounce between two turns, where the skis pivot lightly)
       var v = M.len(b.vel);
       // a carved turn: limited by the ski's radius when slow and by edge grip (lateral g) when fast
       var rate = clamp(Math.max(Math.min(v / (TURN_R * (HND.turnR || 1)), TURN_G / Math.max(v, 0.5)), (OPEN ? PIVOT_LO * (1 - v / 6) : 0), (b.stepTurn || 0) * STEP_W), 0.3, 1.6); // (round 14: slow, the skis are pivoted: see PIV_W. On a slope the pivot brings the skis round as far as across the hill and no further: turning away
       // from the fall line it fades out between PIV_A0 and PIV_A1 from it, back to the carve, so a stick held over at walking pace does not turn the rider
       // up the hill to a standstill; turning back down the hill it is all there.)
-      var slP = Math.sqrt(n[0] * n[0] + n[2] * n[2]), pivK = 1;
-      if (slP > 0.03 && v > 0.5) { var dP = M.wrapPi(Math.atan2(-b.vel[0], -b.vel[2]) - Math.atan2(-n[0], -n[2])); if (dP * -b.steerS > 0) pivK = 1 - M.smooth(PIV_A0, PIV_A1, Math.abs(dP)) * M.smooth(0.03, 0.08, slP); }
-      rate = Math.max(rate, pivK * Math.min(PIV_W * M.smooth(STEER_V0, 3, v), lerp(PIV_G, TURN_G, M.smooth(5.5, 7.5, v)) / Math.max(v, 0.5))); // (slow on natural terrain: pivoted round on the spot; round 13: skating at a crawl, the skis stepped round)
+      // (round 15, third pass: the fall line the fade reads is eased, a third of a second (b.flX, b.flZ), so on the shaped snow beside a ramp, where the
+      // normal swings 60 degrees in a ski length, the turn rate moves without a step. On an even face it is the face's own, with no lag: easing the fade
+      // itself, as the first pass did, let a round turn in powder run on up the hill to a standstill. The look-ahead body reads the normal straight.)
+      var nPx = n[0], nPz = n[2]; if (b.pivKs !== undefined) { nPx = b.flX = (b.flX || 0) + (n[0] - (b.flX || 0)) * Math.min(1, h * 3); nPz = b.flZ = (b.flZ || 0) + (n[2] - (b.flZ || 0)) * Math.min(1, h * 3); }
+      var slP = Math.sqrt(nPx * nPx + nPz * nPz), pivK = 1;
+      if (slP > 0.03 && v > 0.5) { var dP = M.wrapPi(Math.atan2(-b.vel[0], -b.vel[2]) - Math.atan2(-nPx, -nPz)); if (dP * -b.steerS > 0) pivK = 1 - M.smooth(PIV_A0, PIV_A1, Math.abs(dP)) * (1 - M.smooth(PIV_A2, PIV_A3, Math.abs(dP))) * M.smooth(0.03, 0.08, slP); } // (round 15: riding straight up a grade, the rise before a rail's ramp or a small takeoff, the fall line is behind the rider and which way is 'away' from it flips as the heading crosses it: the turn rate stepped by a quarter at 7 m/s and more than doubled at 5 m/s, on every crossing. The fade now closes again between PIV_A2 and PIV_A3 from the fall line, where either way round is back down the hill, so the rate has no step there.)
+      rate = Math.max(rate, pivK * (1 - (b.lipK || 0)) * Math.min(PIV_W * M.smooth(STEER_V0, 3, v), lerp(PIV_G, TURN_G, M.smooth(5.5, 7.5, v)) / Math.max(v, 0.5))); // (slow on natural terrain: pivoted round on the spot; round 13: skating at a crawl, the skis stepped round)
       b.omega = -b.steerS * rate;   // stick right = clockwise = negative yaw
       b.latA = v * b.omega;         // lateral acceleration, + = toward the skier's left of travel
       b.heading += b.omega * h;
@@ -5479,7 +5560,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       dec = mu * (b.N + (0.35 + 0.9 * (sn.depth || 0)) * Math.abs(b.latA || 0)) + kd * v * v + brake * BRAKE_A * (sn.sink ? 1.25 : 1) * clamp(b.N / G, 0.3, 1.6) + (b.chkDec || 0) * sn.grip * clamp(b.N / (0.7 * G), 0, 1); // (round 14: + the speed check, b.chkDec: what was asked for wherever the skis carry most of the rider's weight, none while they are light) // a loaded edge drags a little more; a speed check bites with the weight on the skis, and deeper in powder
       }
       if (v > 1e-4) { var dv = Math.min(v, dec * h); b.vel = M.addScaled(b.vel, b.vel, -dv / v); }
-      var pV = b.pushV || 11.5, pA = b.pushA || 3.0;
+      var pV = b.pushV || 11.5, pA = (b.pushA || 3.0) * (sn.sink || sn.depth > 0.15 ? PUSH_KD * (BRD ? 0.9 : 1) : PUSH_K); // (round 15, fourth pass, the owner: "Push speed should be a little faster": about 15% more speed 3 s from rest on the flat, on groomed and in soft snow)
       if (push > 0 && v < pV) b.vel = M.addScaled(b.vel, b.pushFwd ? d : tgt, pA * (1 - v / pV) * (sn.sink || sn.depth > 0.15 ? 0.75 : 1) * push * h); // skating strides: strong from a standstill, fading out with speed, hard work in deep snow (round 13: slow, along the skis)
       b.vel[1] -= G * h;
       b.pos = M.addScaled(b.pos, b.vel, h);
@@ -5628,6 +5709,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       var aimR = kind !== 'hop' ? railAhead(7, 1.5) : null;
       // (v8: only for a rider who is lined up for it or is really in the air: a short air off a bump while crossing in front of a rail or box at an angle
       // is not drawn sideways onto it)
+      var nearRl = !j && kind !== 'hop' ? aimR || railAhead(RAIL_AP_S, RAIL_AP_X) : null; // (round 15: any rail or box whose ramp this is, lined up or not: see a.railAp below)
       if (aimR && !j && !(railAligned(aimR, 25) || pr.t >= 0.35)) aimR = null;
       if (aimR && !j) {
         // Lined up for a rail or box: the skier steps onto it. The flight is drawn onto the feature's line, and if the pop was missed or too small
@@ -5656,8 +5738,20 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       a.perfect = kind === 'pop' && !!j && j.sLip - s >= -0.2 && j.sLip - s <= Math.max(0.7, 0.075 * sp) && st.crouch > 0.8;
       if (j && a.from.lipS !== null) a.setRelT = clamp(Math.max(0, j.sLip - s) / Math.max(2, sp) + clamp(SET_LEN / Math.max(1, sp), SET_MIN, SET_MAX), 0.08, 0.5); // (popped before the lip: the rest of the ramp, then the tails)
       a.T = a.tLeft = pr.t; a.landN = pr.n; a.rail = pr.rail || null; a.landPos = M.addScaled(pr.pos, pr.n, -LEG); a.landEfh = efhOf(pr);
+      // Round 15 (the owner: "Rails sometimes when turning into the lip of the rail it sends me into an off axis too easily ... I only will flip onto a rail
+      // when it is a big jump to a down rail, or one with enough time"). Off the ramp of a rail or box (a.railAp: lined up or still steering onto it, landing
+      // on it or missing it) the stick throws a flat spin or nothing. A flip or an off-axis spin there has to be asked for and has to fit (a.railFlip): the
+      // air to the rail at least RAIL_FLIP_T s, a wind-up of at least RAIL_FLIP_WIND, and the stick well forward or back (RAIL_FLIP_Y) as the skis leave.
+      a.railAp = !!(nearRl || (pr.rail && !j));
+      a.railFlip = a.railAp && !!pr.rail && pr.t >= RAIL_FLIP_T && st.wind >= RAIL_FLIP_WIND && Math.abs(st.inP || 0) >= RAIL_FLIP_Y;
       // the wind-up: how much rotation the body can throw off this takeoff
       windCaps(a, a.hop ? 0 : st.wind); flipIntent(a);
+      if (a.railAp && !a.railFlip) { a.lipFlip = false; a.flipWait = false; } // (round 15: a steering correction onto a rail is not a flip being asked for)
+      if (j && !OPEN && !a.hop && PH.FLOAT < 1) { // (round 15: see WIND_GAIN_S. Only what can be thrown changes: a.wind, which the score reads, is the wind-up itself)
+        var gK = clamp((1 - PH.FLOAT) / 0.05, 0, 2) * a.wind * (1 - a.wind);
+        a.uSpin = lerp(0.5, SPIN_U, clamp((1 - PH.FLOAT) / 0.05, 0, 1)); // (the tuck a held spin is carried at: see directAir)
+        a.sCap = lerp(S_LO, S_HI, a.wind + WIND_GAIN_S * gK) * HND.spin; a.fCap = lerp(F_LO, F_HI, a.wind + WIND_GAIN_F * gK);
+      }
       // An air nobody asked for (riding off natural terrain of the open mountain, not crouched, not popped): the thumb that was steering is still steering.
       // It throws nothing until it has been let go and pushed again, so a turn carried over a roll does not become a spin and a sideways landing.
       if (OPEN && kind === 'lip' && !aimR && st.wind < 0.05) { a.quiet = true; a.lipFlip = false; a.flipWait = false; st.lastUnasked = st.t; }
@@ -5700,7 +5794,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // (round 11: the blend has a pace of its own, a.landWV, that builds no faster than 40 per second squared. When the prediction changes its mind about
       // where the snow is (a slow air that first reads as clipping the knuckle of a step-down and then clears it: touchdown jumps from 0.24 s to 1.08 s
       // away), the squaring-up eases off and turns back instead of reversing in one frame, which was a 205 deg/s jump in the body's rate.)
-      if (a.landW === null || a.landW === undefined) { a.landW = wT; a.landWV = 0; }
+      if (a.landW === null || a.landW === undefined) { a.landW = OPEN || a.rail || a.hop || a.aim || a.railAp ? wT : 0; a.landWV = 0; } // (round 15: in a park, off the end of a rail or a second hop off a knuckle, an air of under half a second began already turned toward its landing, and the drawn feet jumped 5 to 7 cm in that step: there it now starts from 0 at its own pace. Onto a rail, in a hop and on the open mountain, where short airs land on steep ground, it starts where it did)
       else { a.landWV = (a.landWV || 0) + clamp(clamp((wT - a.landW) * 20, -5, 5) - (a.landWV || 0), -40 * H_STEP, 40 * H_STEP); a.landW = clamp(a.landW + a.landWV * H_STEP, 0, 1); }
       if (a.landW > 0) up = M.nlerp(up, a.landNs, a.landW);
       a.refUp = up;
@@ -5795,6 +5889,9 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (n === a.nDone + 1) return clamp((2 * PI * n - done) / tlE / rOf(0.3), F_AIR * 0.6, cap); // (only the one: sized as a flick is)
       return clamp((2 * PI * (n + 0.1) - done) / tlE, F_AIR * 0.6, cap);
     }
+    // (round 15) how far the push of a flip has built: with the set when the flip was thrown with it, from its own start (a.fT0) to the end of the set when
+    // it was tipped in after a spin was already going
+    function fBld(a) { if (a.fT0 === undefined || a.tPush === undefined || a.fT0 <= a.tPush + 1e-6) return a.bld; var b1 = a.setEnd || a.setT; return M.smooth(0, 1, clamp((a.tRot - a.fT0) / Math.max(1e-3, b1 - a.fT0), 0, 1)); }
     function flipMax(a) { return a.theta >= 80 || a.flipLoop ? 3 : 4; }
     // how far a flip turns (as a share of its tucked rate times the time) while the body goes from one shape to another over tau seconds, at the pace a body moves
     function phaseTurn(u0, u1, tau) { var tr = Math.min(tau, Math.abs(u1 - u0) / U_RATE); return 0.5 * (rOf(u0) + rOf(u1)) * tr + rOf(u1) * (tau - tr); }
@@ -5816,7 +5913,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           // leave: from then on nothing below changes a.Lf.
           var deep = a.setM >= 0.85;
           a.LfT = arch && !deep ? laySize(a, tlE, cap * LAY_CAP) : deep ? goBig(a, tlE, cap) : clamp(Math.max(0, 2 * PI - a.Phi) / tlE / rOf(uP), F_AIR * 0.6, cap);
-          a.Lf = a.LfT * a.bld;
+          a.Lf = a.LfT * fBld(a);
         }
         var Lf = Math.max(a.Lf, 1e-3), Lp = Lf;
         // the last flip there is air for (another could not come round after it even tucked): the body spots the landing, held or not. Held all the way back,
@@ -5918,7 +6015,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // furthest) and how much wind-up is behind it; it builds with the push (a.bld) and is fixed when the tails leave. Off axis the twist is not thrown
       // apart: it is the long-axis share of the one momentum the flip was sized for.
       if (throwing) {
-        if (cone) { a.L = cth * a.Lf * IP_REF / IL_PULL; a.sDir = sgn(a.axis[1]) || 1; a.thrown = a.L > 1e-3; } // (the twist goes the way the momentum lies along the body)
+        if (cone) { var Lc = cth * a.Lf * IP_REF / IL_PULL; a.L = Math.max(Lc, a.Lsp || 0); a.sDir = sgn(a.axis[1]) || 1; a.thrown = a.L > 1e-3; } // (round 15, a.Lsp: tipped in after a spin had begun to build, the twist carries over) // (the twist goes the way the momentum lies along the body)
         else if (a.flipOn) { a.L = 0; }
         else if (a.T >= HOP_T && a.PsiGoal === null) {
           var dS = Math.abs(a.setX) > 0.25 ? sgn(a.setX) : 0, wantL = dS ? a.sCap * shortK(a) * M.smooth(0.2, 0.9, Math.abs(a.setX)) : 0;
@@ -6009,7 +6106,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     }
     function directAir(inp, a, h) {
       var tl = Math.max(0.02, a.tLeft), sxL = -inp.steer, sy = inp.pitch, loop = !!inp.loop; // (the Lincoln loop has no button of its own any more: inp.loop is only there for scripts)
-      var quickA = !!(a.rail || a.hop || a.railRec);
+      var quickA = !!(a.rail || a.hop || a.railRec) && !(a.railFlip && !a.railRec && !a.hop); // (round 15: a flip onto a rail that was asked for and fits is flown as any air is)
       // Round 11: the set is the lip, not the air after it. The first time through here the boots are at the lip (see stepAir): from then until the tails
       // of the skis have left it (SET_LEN at the speed of the takeoff, a.setT: 0.07 to 0.14 s) the snow can still turn the body, and that is the whole
       // set. What is thrown is read off the stick over that moment (the furthest it was pushed: a.setX, a.setY, a.setM), so a thumb that gets there as
@@ -6019,7 +6116,12 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       a.tRot += h; a.vIn = M.len(st.vel); a.wSIn = a.wS; a.ctrIn = a.ctr; // (what the body brings to the snow, for the style parts)
       if (throwing && !quickA) {
         var mSet = Math.sqrt(sxL * sxL + sy * sy);
-        if (a.tRot - h < a.setT && mSet > a.setM + 1e-9) { a.setM = mSet; a.setX = sxL; a.setY = sy; } // (the stick is read only while the tails are on the lip)
+        // (round 15: where the thumb ends up is the set. It was the furthest it had been pushed, first come: a thumb held to the side through the wind-up
+        // and rolled onto the diagonal at the lip threw a flat spin, and one pulled back and then rolled over threw a straight flip. Now a later position
+        // replaces an earlier one unless it is clearly weaker (under SET_KEEP of it), while the tails are on the lip; a flip that starts part way through
+        // the set builds from there (a.fT0), smoothly. After the tails have left nothing is thrown, as before.)
+        var zNow = stickZone(sxL, sy, loop), zHad = a.setM > 0 ? stickZone(a.setX, a.setY, loop) : '';
+        if (a.tRot - h < a.setT) { if (mSet > a.setM + 1e-9 || (mSet >= SET_KEEP * a.setM && mSet >= 0.4 && zNow && zNow !== zHad)) { a.setM = Math.max(mSet, zNow === zHad ? a.setM : 0); a.setX = sxL; a.setY = sy; } } // (the stick is read only while the tails are on the lip)
         // (round 12) The push builds as an S from the moment the thumb is on the stick, and takes at least BLD_MIN: a thumb that reaches the stick in the last
         // hundredth of the set used to get the whole momentum in one step (a flip from 0 to 376 deg/s in one frame); now the snow pushes for BLD_MIN from
         // when it arrived, so the rotation always starts smoothly. What is thrown is still read off the stick while the tails are on the lip, and a thumb that
@@ -6038,7 +6140,10 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (a.flipWait && Math.abs(sy) < 0.3) a.flipWait = false;
       a.flipHold = fAsk && !a.flipWait ? a.flipHold + h : 0;
       if (!throwing) a.lipFlip = false;
-      if (!a.flipOn && !a.fRes && throwing && !quickA && a.wind >= FLIP_WIND && (zSet === 'flip' || zSet === 'off' || zSet === 'loop')) startFlip(a, a.setX, a.setY, loop);
+      if (!a.flipOn && !a.fRes && throwing && !quickA && a.wind >= FLIP_WIND && (!a.railAp || (a.railFlip && Math.abs(a.setY) >= RAIL_FLIP_Y)) && (zSet === 'flip' || zSet === 'off' || zSet === 'loop')) { a.Lsp = a.L; startFlip(a, a.setX, a.setY, loop); a.fT0 = a.tRot - h; if (a.tPush !== undefined && a.fT0 > a.tPush + 1e-6) a.setEnd = Math.max(a.setEnd || a.setT, a.fT0 + BLD_MIN); }
+      else if (a.flipOn && throwing && !quickA && !a.pipe && a.nDone === 0 && a.theta >= 80 && !a.flipLoop && zSet === 'off' && a.Phi < TIP_PHI) { // (round 15: a straight flip tipped off axis inside the set: the same flip, about the new axis, from where it is)
+        var phiK = a.Phi, fT0K = a.fT0, setTK = a.fSetT; startFlip(a, a.setX, a.setY, loop); a.Phi = phiK; a.fT0 = fT0K; a.fSetT = setTK; a.Lsp = 0;
+      }
       var fSame = a.flipOn && (a.flipLoop ? Math.abs(sxL) > 0.5 && sgn(sxL) === a.side : sgn(sy) === a.flipSy && (Math.abs(sy) > 0.45 || (a.sgF !== 0 && zone === 'off'))); // (an off-axis flip is held anywhere on its diagonal)
       var fDeep = fSame && (a.flipLoop ? Math.abs(sxL) : Math.sqrt(sxL * sxL + sy * sy)) >= 0.85;        // all the way back on the stick: tucked
       var fOpp = a.flipOn && !a.flipLoop && Math.abs(sy) > 0.45 && sgn(sy) === -a.flipSy;               // pushed the other way: open up
@@ -6050,7 +6155,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // momentum cannot be turned round in the air: pushing against it opens the body right out. (Off axis the side the trick was thrown to is the side that
       // holds it wrapped, whichever way that axis twists the body: in the halfpipe a front set twists against its stick.)
       if (!quickA && sHeld && !throwing && a.momOn && sgn(sxL) !== ((a.flipOn || a.fRes) && a.sgF ? a.sgF : a.sDir)) { sHeld = false; against = true; }
-      var uT = sHeld || against ? 0.5 : 0.08, lo = -1, hi = 1, u0 = a.u; // (a spin is held, and opened against, at the same easy tuck: the arms and legs are what open)
+      var uT = sHeld || against ? (a.uSpin || 0.5) : 0.08, lo = -1, hi = 1, u0 = a.u; // (a spin is held, and opened against, at the same easy tuck: the arms and legs are what open)
       if (a.kind === 'rail-swap') uT = 0.15; // (round 13) a switch-up's hop keeps the rail stance: knees soft, the same crouch
       if (a.flipOn || a.fRes) uT = flipStep(a, h, tl, throwing, fSame, fDeep, fOpp);
       if (a.grab) { lo = GRABS[a.grab.id].u[0]; hi = GRABS[a.grab.id].u[1]; }
@@ -6407,6 +6512,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (nat && !(a.t >= 0.6 || (a.t >= 0.45 && (ach.n > 0 || ach.tw >= 180 || a.grabs.length > 0)) || nat.type === 'roof')) nat = null; // (a gap from roof to roof is a hit however short)
       if (nat) trivial = false;
       if (J && -z < J.sKnuckle0) short = 'deck'; else if (J && -z < J.sKnuckle) short = 'knuckle';
+      if (short === 'knuckle' && efh <= KNUCKLE_SOFT * snowAt(x, z).soft * HND.stable) short = ''; // (round 15: see KNUCKLE_SOFT)
       var offSide = !!J && !short && Math.abs(x - J.x) > (J.halfWAt ? J.halfWAt(-z) : J.halfW) + 0.25 * J.side, deepF = J ? (-z - J.sKnuckle) / (J.sLandEnd - J.sKnuckle) : 0;
       var out = 'clean', why = '', snL = snowAt(x, z), EFH_HEAVY = 1.9 * snL.soft * HND.stable, EFH_CRASH = 3.2 * snL.soft * HND.stable, LANDLOSS = snL.landLoss, dive = false;
       var TILT_CLEAN = 18 * DEG * HND.stable, YAW_CLEAN = 22 * DEG * (landSw ? 0.8 + 0.2 * HND.twin : 1), YAW_CRASH = 52 * DEG * (landSw ? 0.85 + 0.15 * HND.twin : 1);
@@ -6447,7 +6553,8 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (eh > 3 * DEG && (eh < YAW_CRASH || a.wash)) { st.heading = M.wrapPi(a.from.heading + yawT); st.rec = { tgt: aligned, t: a.wash ? 0.6 : 0.36, v: yawV, w: a.wash ? 10 : 14 }; }
       st.sw = landSw; st.mode = 'ground'; st.N = G; st.steerS = 0; st.omega = 0; st.latA = 0; st.latS = 0; st.turnMem = 0;
       st.compress = Math.max(st.compress, clamp(0.2 + efh / 2.4, 0, 1)); st.impact = clamp(efh / EFH_CRASH, 0, 1);
-      if (snL.depth) { st.sinkD = Math.min(st.sinkD, 0.3 * snL.depth); st.sinkV = Math.min(6.5, POW_LAND * Math.abs(Math.min(0, vn)) * Math.sqrt(snL.depth / 0.4)); } // the plunge: the skis come down on the surface and drive in; the snow springs them back up
+      if (snL.depth) { st.sinkD = Math.min((a.sink0 || 0) * (1 - M.smooth(0, DROP_EASE, a.t)), 0.3 * snL.depth); // (round 15: what is still drawn of the sink the air began with, none after DROP_EASE s: it kept the depth of the takeoff, and the skis were drawn that far under the snow in the frame they touched down)
+         st.sinkV = Math.min(6.5, POW_LAND * Math.abs(Math.min(0, vn)) * Math.sqrt(snL.depth / 0.4)); } // the plunge: the skis come down on the surface and drive in; the snow springs them back up
       else { st.sinkD = 0; st.sinkV = 0; }
       if (a.railRec && a.railRec.slipped) { st.stepSide = a.railRec.slipped; st.stepT = 0.4; }
       st.air = null; clearCrouch(); st.apprTimer = 0.05;
@@ -7790,12 +7897,25 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       //  - for the stick still held back from the air (a backflip is tucked with it): after a landing the check waits until the stick has come back to the
       //    middle once, or 0.6 s.
       var chkIn = clamp(-inp.pitch, 0, 1), chkOn = st.gndT !== undefined && st.t - st.gndT < 2.5 * h; st.gndT = st.t;
-      if (!chkOn) st.chkHold = chkIn > CHECK_DEAD && st.runT > 0.5 ? 0.6 : 0;
-      else if (st.chkHold > 0) st.chkHold = chkIn > CHECK_DEAD ? st.chkHold - h : 0;
+      if (!chkOn) { st.chkHold = chkIn > CHECK_DEAD && st.runT > 0.5 ? CHECK_LAND : 0; st.check = 0; st.chkV = 0; st.lipK = 0; } // (round 15: nothing of a check made before the lip is left to bite at the touchdown; the stick still back from a flip is not a check for CHECK_LAND s, was 0.6, or until it has come forward)
+      else if (st.chkHold > 0) st.chkHold = chkIn > CHECK_REL ? st.chkHold - h : 0;
       var chkAp = st.approach, chkSet = st.windKeep > 0 && st.wind >= FLIP_WIND && !!chkAp && chkAp.lip && chkAp.tLip - (st.t - (st.apprAt || st.t)) < 0.6;
-      var chkT = crouching || done || bt || inp.butter || inp.brake || st.getup > 0 || st.chkHold > 0 || chkSet ? 0 : chkIn * M.smooth(CHECK_DEAD, CHECK_DEAD + 0.15, chkIn) * M.smooth(CHECK_V0, CHECK_V1, v0);
+      // (round 15, second pass: a trick set never slows the rider. A backflip is set by pulling the stick back and pressing Jump a moment later; that
+      // moment was a check (Sunny Side M: 12.5 to 9.7 m/s at the lip). A pull that starts with a lip under CHECK_SETZ s ahead (the predicted lip, or a
+      // kicker or side hit down the line) waits CHECK_SET s before it is a check: Jump inside that time and it never is one. A pull that started higher
+      // up is a check at once and stays one, and a stick kept back past the wait checks as before, so speed can still be scrubbed for the knuckle.)
+      if (chkIn <= CHECK_DEAD) { st.chkBackT = 0; st.chkWait = 0; st.chkHard = false; }
+      else {
+        if (!(st.chkBackT > 0)) {
+          var chkNear = !!chkAp && !!chkAp.lip && chkAp.tLip < CHECK_SETZ, sNr = -st.pos[2], dNr = CHECK_SETZ * Math.max(v0, 3), LNr = [C.jumps || [], C.sideHits || []];
+          for (var iN = 0; iN < 2 && !chkNear; iN++) for (var kN = 0; kN < LNr[iN].length; kN++) { var jN = LNr[iN][kN]; if (jN.sLip > sNr - 1 && jN.sLip - sNr < dNr && ((!OPEN && !jN.local && !iN) || Math.abs(st.pos[0] - jN.x) <= jN.halfW + (jN.side || 0) + 1)) { chkNear = true; break; } }
+          st.chkWait = chkNear && !done ? CHECK_SET : 0;
+        }
+        st.chkBackT = (st.chkBackT || 0) + h; if (chkIn > CHECK_HARD) st.chkHard = true; // (only a pull past CHECK_HARD waits: a flip is set with the stick at least half back; a light pull, the 30% the kickers are fitted with, checks at once, also on an in-run under CHECK_SETZ s long)
+      }
+      var chkT = crouching || done || bt || inp.butter || inp.brake || st.getup > 0 || st.chkHold > 0 || chkSet || (st.chkHard && st.chkBackT < st.chkWait) ? 0 : chkIn * M.smooth(CHECK_DEAD, CHECK_DEAD + 0.15, chkIn) * M.smooth(CHECK_V0, CHECK_V1, v0);
       if (chkT > 0.08 && !st.chkLive) { st.chkLive = true; st.checkDir = -(st.checkDir || -1); emit({ type: 'check', dir: st.checkDir, speed: v0 }); } else if (chkT < 0.03) st.chkLive = false;
-      st.check = (st.check || 0) + (chkT - (st.check || 0)) * Math.min(1, h * CHECK_RATE);
+      st.chkV = (st.chkV || 0) + (CHECK_RATE * CHECK_RATE * (chkT - (st.check || 0)) - 2 * CHECK_RATE * (st.chkV || 0)) * h; st.check = clamp((st.check || 0) + st.chkV * h, 0, 1); if (st.check <= 0 && st.chkV < 0) st.chkV = 0; // (round 15: critically damped, so the deceleration comes on and goes off with no step: peak jerk 1.8 g/s for a full pull, was 4.9)
       st.chkDec = CHECK_A * st.check;
       // Round 13: getting going. The owner: "pushing up on the control doesn't actually make the skier/snowboarder push ... the player gets stuck". With the
       // stick forward and the speed low the rider always moves under their own power:
@@ -7806,7 +7926,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       //    about 4 degrees and fades out by 8 (up a steeper one the rider rolls back, and with the stick straight up steps round toward the fall line);
       //    deep snow takes some of it; going back up the course it is allowed at a skating pace (SKATE_UP_V), so nobody is pinned facing uphill.
       //  - at a crawl the skis step round to where the stick points (STEP_W), as a skier steps the tips round, instead of carving at walking pace.
-      var gradeA = 0; if (low > 0.2 && v0 < 4 && !done) { var hdG = M.yawDir(st.heading), gx = st.pos[0], gz = st.pos[2]; gradeA = Math.atan((C.H(gx + hdG[0] * 0.8, gz + hdG[2] * 0.8) - C.H(gx - hdG[0] * 0.8, gz - hdG[2] * 0.8)) / 1.6); }
+      var gradeA = 0; if (low > 0.2 && v0 < 4 && !done) { var hdG = M.yawDir(st.heading), gx = st.pos[0], gz = st.pos[2]; gradeA = Math.atan((C.H(gx + hdG[0] * 0.8, gz + hdG[2] * 0.8) - C.H(gx - hdG[0] * 0.8, gz - hdG[2] * 0.8)) / 1.6); var nG = C.normal(gx, gz), nGa = Math.atan(-(nG[0] * hdG[0] + nG[2] * hdG[2]) / Math.max(0.2, nG[1])); if (nGa > 14 * DEG) gradeA = Math.max(gradeA, nGa); } // (round 15, fourth pass: on the last of a ramp before a drop the rise read across 1.6 m is a fall while the snow under the feet is a 23 degree face; the push stayed on, and with the stronger push it balanced the slope to a standstill. Where the snow underfoot is steeper than 14 degrees up, that is the grade: no push, the rider rolls back as before)
       var striding = low > 0.2 && v0 < (BRD ? BOARD_PUSH_V : 11) && !crouching && !done && !(st.getup > 0.42);
       var pushK = striding ? 1 - M.smooth(4 * DEG, 8 * DEG, gradeA) : 0, pivOn = BRD && striding && v0 < PIV_V && Math.abs(inp.steer) > 0.35 && !bt;
       st.skate += ((striding && !pivOn ? 1 : 0) - st.skate) * Math.min(1, h * 5);
@@ -7828,14 +7948,22 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // (round 14: the stick's curve, STEER_EXPO above: at speed, and wherever the skis are pivoted, a small move of the thumb is a small change of line and
       // the stick all the way is what it was. Only the stick is read through it: the rider's own line-holding below (the hold onto a rail, the shade round a
       // trunk, the banks) keeps the strength it had.)
-      var expoS = stickExpo(v0), stickC = inp.steer * (1 - expoS + expoS * inp.steer * inp.steer), steer = done || bt ? 0 : stickC * (crouching ? (nearLip ? 0.4 : CROUCH_STEER) : 1); // (stickC: the stick as the edges read it)
+      if (st.approach !== st.lipAp) { st.lipAp = st.approach; st.lipAt = st.t; }
+      // (round 15: crouched for a takeoff the stick is read straight again, as in round 13, from LIP_T1 to LIP_T0 s before the lip on, and the edge builds at
+      // STEER_K: the lip reads the carve for the spin (a.wS, the carved tag), and through the curve half the stick gave half the edge it used to at 17 m/s.
+      // st.lipK, 0..1, is how much of that is on (for bots). Standing, and away from a lip, the calm curve stays. Slow, a takeoff is carved, not pivoted: the pivot fades with it,
+      // so the stick all the way up a small kicker at 6 to 9 m/s turns the rider 17 degrees by the lip as it did, not 22.)
+      var lipT = crouching && !done && st.approach && st.approach.lip ? st.approach.tLip - (st.t - st.lipAt) : 9; st.lipK = (st.lipK || 0) + ((1 - M.smooth(LIP_T0, LIP_T1, lipT)) - (st.lipK || 0)) * Math.min(1, h * 25);
+      var expoS = stickExpo(v0) * (1 - st.lipK), stickC = inp.steer * (1 - expoS + expoS * inp.steer * inp.steer), steer = done || bt ? 0 : stickC * (crouching ? (nearLip ? 0.4 : CROUCH_STEER) : 1); // (stickC: the stick as the edges read it)
       // lined up for a rail or box and not steering away from it: the skier holds the line onto it
       // (round 14, integration: coming up to a rail or box the stick is read as it was in round 13, straight and at the carve's rate: lining up is made of
       // small, quick corrections, and through the curve they did too little too late (a rider steered at a rail from the side swung 0.25 m further past
       // its line and reached a narrow one 0.05 m off it). It comes in between LINE_S1 and LINE_S0 m above the rail's ramp and LINE_X1 and LINE_X0 m to its
       // side, at jib speeds (it is gone by 15 m/s, where the calm curve stays); away from features the curve keeps the thumb's noise off the line.)
       var nearR = done || bt || v0 < 3 || !C.rails.length ? null : railAhead(LINE_S1, LINE_X1), nearK = 0, stickR = stickC;
-      if (nearR) { nearK = (1 - M.smooth(LINE_S0, LINE_S1, nearR.wedgeLipS + st.pos[2])) * (1 - M.smooth(LINE_X0, LINE_X1, Math.abs(st.pos[0] - nearR.x))) * (1 - M.smooth(12, 15, v0)); stickR = Math.abs(inp.steer) * carveShare(v0) > Math.abs(stickC) ? inp.steer * carveShare(v0) : stickC; steer += (stickR - stickC) * nearK * (crouching ? (nearLip ? 0.4 : CROUCH_STEER) : 1); } // (stickR: the stick read straight, never less than the curve gives: slow, a stick held over still pivots the skis)
+      if (nearR) nearK = (1 - M.smooth(LINE_S0, LINE_S1, nearR.wedgeLipS + st.pos[2])) * (1 - M.smooth(LINE_X0, LINE_X1, Math.abs(st.pos[0] - nearR.x))) * (1 - M.smooth(12, 15, v0));
+      nearK = st.nearKs = (st.nearKs || 0) + (nearK - (st.nearKs || 0)) * Math.min(1, h * 6); // (round 15: eased: passing a rail's ramp, or from one rail's reach into the next one's, the straight read went from all to nothing in one step)
+      if (nearK > 1e-4 && !done && !bt) { stickR = Math.abs(inp.steer) * carveShare(v0) > Math.abs(stickC) ? inp.steer * carveShare(v0) : stickC; steer += (stickR - stickC) * nearK * (crouching ? (nearLip ? 0.4 : CROUCH_STEER) : 1); } // (stickR: the stick read straight, never less than the curve gives: slow, a stick held over still pivots the skis)
       var fastL = M.smooth(12, 15, v0), stickL = Math.abs(inp.steer) + (Math.abs(stickC) - Math.abs(inp.steer)) * fastL; // (the stick as the hold weighs it: the thumb's travel at jib speeds, the turn asked for when fast)
       var lineR = done || bt || stickL > 0.3 || v0 < 3 ? null : railAhead(16, 1.8);
       st.lineK = nearK; // (how much of the stick is being read straight, 0..1: for bots)
@@ -7846,7 +7974,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         // straight and at the carve's rate, by the same share as the hold itself has (all of it with the stick centered, none by 0.3). Read through the
         // curve there, a small correction did too little: riders steered at a rail from the side came in 0.08 m off its line and missed a narrow one.
         // Slow, where the stick now pivots the skis, the hold turns them as gently as it did.)
-        var holdW = 1 - stickL / 0.3, shareL = carveShare(v0);
+        var holdW = (1 - stickL / 0.3) * (1 - M.smooth(HOLD_X0, 1.8, Math.abs(lineR.x - st.pos[0]))) * (1 - M.smooth(HOLD_S0, 16, lineR.wedgeLipS + st.pos[2])), shareL = carveShare(v0); // (round 15: the hold comes in over the last of its reach, HOLD_S0 to 16 m above the ramp and HOLD_X0 to 1.8 m to the side, instead of all at once at the edge: drifting across that edge with the thumb near the middle stepped the stick by up to 0.7)
         if (Math.abs(inp.steer) * shareL > Math.abs(stickC)) stickR = inp.steer * shareL;
         st.lineK = Math.max(holdW * (1 - fastL), nearK);
         steer = clamp((stickC + (stickR - stickC) * Math.max(holdW * (1 - fastL), nearK)) * (crouching ? (nearLip ? 0.4 : CROUCH_STEER) : 1) + clamp((yawV - desY) * 2.4, -0.7, 0.7) * holdW * shareL, -1, 1);
@@ -8220,7 +8348,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       st.afterbang = clamp((st.afterbang || 0) + clamp(tgt - (st.afterbang || 0), -AB_RATE * h, AB_RATE * h), 0, 1);
     }
     // (round 12) the attitude one sim step back, so that view() can draw the body between the last two steps (see view: frames that do not fall on a step)
-    var qStepPrev = null, pStepPrev = null, pStepAir = false;
+    var qStepPrev = null, pStepPrev = null, pStepAir = false, POSE_K = 20, DROP_EASE = 0.25;
     function substep(inp, h) {
       qStepPrev = st.q ? st.q.slice() : null; pStepPrev = st.pos ? st.pos.slice() : null; pStepAir = st.mode === 'air';
       st.t += h; if (st.run === 'run') st.runT += h;
@@ -8236,6 +8364,26 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       else if (st.mode === 'air') stepAir(inp, h);
       else if (st.mode === 'rail') stepRail(inp, h);
       else if (st.mode === 'crash') stepCrash(inp, h);
+      // (round 15, the rig's and the camera's finding: the step that leaves the snow or a rail, a pop, a hop, a natural takeoff, the end of a rail, changed
+      // the mode before the position moved, so the body stood still for one step: drawn, the rider lost up to half a frame of travel exactly as a trick
+      // starts, 55% of its speed for a frame at 60 Hz, in round 13 too. Now that step flies: where nothing moved it is the first step of the air (drag,
+      // gravity, vel * h), so the flight is the same curve from the same point, one step sooner; where part of the step was ridden (the end of a rail),
+      // the rest of it is traveled along the velocity.)
+      if (st.mode === 'air' && !pStepAir && pStepPrev && qStepPrev && st.air && !st.air.pipe && st.air.t === 0) {
+        var vTk = st.vel, spTk = M.len(vTk);
+        if (spTk > 0.5) {
+          // (where the feet are now: takeoff() put the body LEG up the snow's normal from them. Travel is read level, because the body also comes up by
+          // what the legs were reaching down, st.ext, as it leaves: up to 0.4 m in one step off a natural roll. That rise is kept as st.air.drop and eased
+          // out of the drawn position over DROP_EASE s in view(), so the skis come up under the rider instead of jumping.)
+          var upTk = st.air.from && st.air.from.up ? st.air.from.up : [0, 1, 0], dTk = M.sub(M.addScaled(st.pos, upTk, -LEG), pStepPrev), vhTk = Math.sqrt(vTk[0] * vTk[0] + vTk[2] * vTk[2]);
+          var fracTk = vhTk > 0.5 ? (dTk[0] * vTk[0] + dTk[2] * vTk[2]) / (vhTk * vhTk * h) : 1, wentTk = fracTk * spTk * h, missTk = spTk * h - wentTk, riseTk = dTk[1] - clamp(fracTk, 0, 1) * vTk[1] * h;
+          if (riseTk > 0.03 && riseTk < 0.8) st.air.drop = riseTk;
+          st.air.sink0 = st.sinkD || 0; // (the skis were this far under the surface of deep snow: drawn coming up out of it over DROP_EASE s, see view())
+          if ((st.air.rail || st.air.aim || st.air.railAp) && wentTk < 0.25 * spTk * h) { /* (a hop or a pop onto a rail keeps its old timing: the quick turn onto the rail is planned to the step, and two steps less left a 270 still turning at 195 deg/s as it met the rail. Its first step still does not move: 7 cm at 8 m/s) */ }
+          else if (wentTk < 0.25 * spTk * h && missTk < 1.6 * spTk * h) { vTk[0] -= PH.K_AIR * spTk * vTk[0] * h; vTk[1] -= (G + PH.K_AIR * spTk * vTk[1]) * h; vTk[2] -= PH.K_AIR * spTk * vTk[2] * h; st.pos = M.addScaled(st.pos, vTk, h); st.air.T = Math.max(0.02, st.air.T - h); st.air.tLeft = Math.max(0, st.air.tLeft - h); } // (the flight takeoff() predicted is one step shorter from here: a turn planned onto a rail still ends on it)
+          else if (missTk > 0.03 * spTk * h && missTk < 1.6 * spTk * h) { st.pos = M.addScaled(st.pos, vTk, missTk / spTk); st.air.T = Math.max(0.02, st.air.T - missTk / spTk); st.air.tLeft = Math.max(0, st.air.tLeft - missTk / spTk); }
+        }
+      }
       if (C.jibs && C.jibs.length && st.run === 'run' && (st.mode === 'ground' || st.mode === 'air')) stepJibs(h); // round 11: wallrides, barrels, bonk posts
       windupStep(h);
       if (st.mode !== 'crash') { // how fast the body is turning, as a world vector (a fall starts with it)
@@ -8293,6 +8441,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         var lz = clamp(a.wS / (300 * DEG), -1, 1) * M.smooth(0.05, 0.4, a.t) * M.smooth(0.12, 0.5, a.tlS !== undefined ? Math.min(a.tlS, a.tLeft + 0.1) : a.tLeft) * (1 - M.smooth(0, 40 * DEG, Math.abs(a.wF))) * (a.nDone || a.fRes ? 0 : 1);
         if (Math.abs(lz) > 1e-3) vq = M.qNorm(M.qMul(vq, M.qMul(M.qAxis([0, 0, 1], lz * 9 * DEG), M.qAxis([1, 0, 0], Math.abs(lz) * 5 * DEG))));
       }
+      if (st.mode === 'air' && a && a.drop) { var kDr = (1 - M.smooth(0, DROP_EASE, a.t - (1 - al) * H_STEP)) * (pStepAir ? 1 : al); if (kDr > 0) vp = [vp[0], vp[1] - a.drop * kDr, vp[2]]; } // (round 15: see substep)
       if (st.mode === 'air' || st.mode === 'crash') origin = M.sub(st.mode === 'crash' ? st.pos : vp, M.qRot(vq, [0, py, 0]));
       else origin = vp.slice();
       if (st.mode === 'ground' && st.bt) { // a butter turns on the pressed tips or tails, not about the middle of the skis
@@ -8301,6 +8450,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       }
       var v = M.len(st.vel), pose = { mode: 'ride', time: st.t, styleSeed: st.styleSeed };
       if (st.mode === 'ground' && st.sinkD > 0.005) origin = M.addScaled(origin, st.up, -st.sinkD); // riding under the surface of deep snow
+      else if (st.mode === 'air' && a && a.sink0 > 0.005 && a.from && a.from.up) { var kSk = 1 - M.smooth(0, DROP_EASE, a.t - (1 - al) * H_STEP); if (kSk > 0) origin = M.addScaled(origin, a.from.up, -a.sink0 * kSk); } // (round 15: and coming up out of it after a takeoff, not in one frame)
       if (st.mode === 'ground') {
         pose.crouch = Math.max(st.crouch, 0); pose.compress = st.compress; pose.low = Math.min(1, st.low) * (1 - clamp(st.skate, 0, 1)); var ckV = st.gndT === st.t ? st.check || 0 : 0; pose.brake = st.brake - (ckV > 0 ? st.chkB || 0 : 0); pose.check = ckV; pose.checkDir = st.checkDir || 1; // (round 14: pose.check, 0..1, the speed check on the stick, and pose.checkDir, the side the tips are thrown to, + = left; pose.brake is the Brake button's alone) // (round 13: skating is drawn as skating, not as the speed stance it shares the stick with)
         // crouched and moving, the rider is drawn in a real racing tuck (pose.speedTuck); the wind-up for the jump takes over as the lip comes close. The stick's
@@ -8341,17 +8491,21 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       } else if (st.mode === 'air') {
         // v9: every air field moves continuously (the sim's rates and shapes are continuous), so the rig never has to hide a jump
         var spinRaw = clamp(a.wS / (500 * DEG), -1, 1), straightF = a.flipOn ? 1 - M.smooth(0, 60 * DEG, Math.abs(a.wS)) : 0;
-        pose.mode = 'air'; pose.tuck = a.u; pose.spin = clamp(spinRaw + straightF * a.axis[1] * 0.4, -1, 1);
+        // (round 15, the rig's finding: around quick turns on and off rails pose.spin and pose.lead went 0 to 1 in a frame and pose.spot in two. They are
+        // eased here on the sim's clock (POSE_K per second, about 0.05 s), from 0 at the start of each air, so nothing the rig reads steps.)
+        var tV = st.t + acc, kV = a.pvT === undefined ? 0 : 1 - Math.exp(-Math.max(0, tV - a.pvT) * POSE_K); if (a.pvT === undefined) { a.pvSpin = 0; a.pvLead = 0; a.pvSpot = 0; } a.pvT = tV;
+        a.pvSpin += (clamp(spinRaw + straightF * a.axis[1] * 0.4, -1, 1) - a.pvSpin) * kV;
+        pose.mode = 'air'; pose.tuck = a.u; pose.spin = a.pvSpin;
         pose.grab = a.grab ? a.grab.id : null; pose.grabSide = a.grab ? a.grab.side : 'R';
         pose.landingPrep = a.grab ? 0 : 1 - M.smooth(0.05, 0.3, a.tlS !== undefined ? Math.min(a.tlS, a.tLeft + 0.1) : a.tLeft); // (round 12: on the smoothed clock: a landing that the prediction finds and then loses again does not jerk the body)
         // (round 14) pose.pop was lost into the comment above in round 12, so the rig never drew the extension off the lip. It is back, and it says what
         // the rider did: a pop (and a hop, a pop off a rail) stands the legs up through the lip and holds them long for a moment before they come up toward
         // the trick; riding off a lip without one extends a little; Jump held over the lip (lip-crouched) stays compressed. Drawing only.
-        pose.pop = (a.kind === 'lip-crouched' ? 0 : a.kind === 'lip' ? 0.45 : 1) * (1 - M.smooth(0.1, 0.27, a.t));
+        pose.pop = (a.kind === 'lip-crouched' ? 0 : a.kind === 'lip' ? 0.45 : a.kind === 'hop' ? 0.5 : a.kind.indexOf('rail-') === 0 ? clamp(a.pop || 0, 0, 1) : 1) * (1 - M.smooth(0.1, 0.27, a.t)); // (round 15: off the end of a rail it is the pop that was made, none when the skis just ride off; a hop 180 is half of one)
         pose.tweak = a.tweak; pose.open = a.open; pose.flipRate = a.flipOn || a.fRes ? clamp(a.wF / (400 * DEG), 0, 1) * (a.front ? -1 : 1) : 0;
-        pose.lead = clamp(a.wS / (360 * DEG), -1, 1) * (1 - a.open); // head and shoulders lead while the spin is being driven
+        a.pvLead += (clamp(a.wS / (360 * DEG), -1, 1) * (1 - a.open) - a.pvLead) * kV; pose.lead = a.pvLead; // head and shoulders lead while the spin is being driven
         var prog = a.t / Math.max(0.2, a.t + (a.tlS !== undefined ? a.tlS : a.tLeft)), qc = [-st.q[0], -st.q[1], -st.q[2], st.q[3]], vb = M.qRot(qc, st.vel);
-        pose.spot = (a.nDone > 0 || a.flipOn || Math.abs(a.Psi) > 1) ? Math.max(M.smooth(0.5, 0.78, prog), a.open) : 0; // then the eyes find the landing
+        a.pvSpot += (((a.nDone > 0 || a.flipOn || Math.abs(a.Psi) > 1) ? Math.max(M.smooth(0.5, 0.78, prog), a.open) : 0) - a.pvSpot) * kV; pose.spot = a.pvSpot; // then the eyes find the landing
         pose.lookYaw = Math.atan2(-vb[0], -vb[2]);
         // (round 12: the wind-up is released on the ramp and at the lip, not in the air. Before, pose.set rose from 0 to 1 in two frames as the spin started
         // and fell back over 0.45 s, and the rig turned the chest 30 degrees toward the spin with it: the shoulders ran ahead at the lip (712 deg/s in a
@@ -8573,6 +8727,20 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
  *  - pose.check (0..1), pose.checkDir (-1 | 1): the speed check: skis about 25 degrees across and back, a wedge under about 6 m/s, a short scrub on a board.
  *  - Snowboard: the same crouch, drive, ollie extension (boardAir) and absorbed landing (boardRide). Checked by rigV14 in test/rig_checks.js.
  *
+ * v15 (round 15; briefs/round15.md, Brief: rig): the same poses, drawn without a snap. No new pose fields.
+ *  - The pop is drawn on the rig's own envelope of pose.pop (popE: up at once, let go over POP_FALL) on filters near their normal pace (POP_QUICK by
+ *    how much of pose.drive was carried over the lip): knees 150 degrees by about 0.1 s after the release, a rounded top near 0.15 s, folded into the
+ *    trick by about 0.5 s; off a rail end or a hop (no drive) the legs take about 0.18 s. Round 14 drew it as a step (a knee 12 to 22 degrees a frame).
+ *  - A touchdown keeps the legs the rider arrives with: the hips come down with the feet (landK, gDrop in solve), get the snow's stop as a give
+ *    (LAND_GIVE) and the absorption of round 14 runs from the flex drawn the frame before (lndF0, lndY0 for a board). No standing up on contact.
+ *  - A grabbing hand goes to the ski as the ski comes within reach (reachK) and every arm eases out to its length (no locked elbow).
+ *  - Snowboard: the legs never lock straight in the ollie or the reach for the snow (Lh capped by the board's tilt, BD.nUpE).
+ *  Checked by rigV15 in test/rig_checks.js (60 Hz, 30 Hz and uneven frames).
+ *
+ *  Second pass (the owner: "the knees come up too high when jumping"): the air shape is long (LEG_AIR knees about 130 degrees, hips over the feet),
+ *  a tuck held through a flat spin only softens the knees (SPIN_TUCK), a going flip tucks to about a right angle (FLIP_LEG) and a held one to about 55
+ *  degrees, a grab brings the ski to the hand and no further (GRAB_EASE, GRAB_LEAN, GRAB_ROLL), a board rides with its hips 0.765 m over the ankles.
+ *
  * Additions beyond SPEC.md (all optional): skier.joints, skier.pivot, skier.dims (ski entries follow the gear),
  * skier.stats, skier.dispose(), skier.setOutputEncoding(), skier.ragSnapshot() (the pose on screen packed as a `rag`
  * object, for tests), skier.basePoint() and skier.skiHalfWidth() (the drawn ski, for tests), opts.centerAirCom
@@ -8632,6 +8800,8 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   var ARM_DRAG = [0.60, 0.48], ARM_DRAG_TAU = 0.12, ARM_DRAG_MAX = 0.17;   // how much of a sudden shoulder move the hand stays behind (fraction, s, m)
   var POLE_W = 11, POLE_Z = 0.42;    // poles swing behind the hands
   var TAU_CRASH = 0.026;
+  var LAND_GIVE = 2.4;        // (round 15) m/s of downward speed given to the hips on a touchdown, per unit of pose.compress
+  var LAND_QUICK = 0.2;       // (round 15) how much quicker the legs follow for a tenth of a second after a touchdown (0.5 before)
   var T_ATTACH = 0.30;        // seconds for a grabbing hand to lock onto its contact point
   var BANG_RISE = 0.16, BANG_FALL = 0.55;   // the afterbang: up out of the landing into the slouch at once, held, let go slowly
   // How much afterbang the rider does (round 11; gear.style.afterbang, chosen in the locker). k: how much of the pose (0 = none: a neutral
@@ -8654,9 +8824,16 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   //   flex  hip flexion (thigh swings forward), abd hip abduction (knee out, leg hanging),
   //   splay horizontal abduction (knee out, thigh raised), rot femoral rotation (+ = internal, toes in),
   //   knee  knee flexion, ankle boot forward lean (shin toward the ski tip), toe tibial rotation (+ = toe in).
-  var LEG_AIR = { flex: 68, abd: 4, splay: 6, rot: 0, knee: 86, ankle: 14, toe: 3 };        // compact and calm, knees up
-  var LEG_TUCK = { flex: 108, abd: 0, splay: 12, rot: 4, knee: 132, ankle: 14, toe: 6 };
-  var LEG_TIGHT = { flex: 121, abd: 0, splay: 15, rot: 4, knee: 144, ankle: 15, toe: 4 };   // a hard flip tuck, hands on the shins
+  // (round 15, second pass: the owner: "the knees come up too high when jumping") the air shape is a park skier's: legs long and quiet, knees about 130
+  // degrees, hips over the feet (it was a seat in the sky: flex 68, knee 86, knees at 70 degrees at the top of a straight air)
+  var LEG_AIR = { flex: 23, abd: 4, splay: 5, rot: 0, knee: 44, ankle: 14, toe: 3 };        // long and calm, knees soft
+  // per grab id: how much of the leg fold past a right angle is let out, and how far the chest goes to the ski instead (degrees forward, degrees toward the hand)
+  var GRAB_EASE = { all: 0.3, mute: 0.27, safety: 0.38, japan: 0.1, truck: 0, nose: 0.4 }, GRAB_LEAN = { mute: 16, safety: 14 }, GRAB_ROLL = { mute: 20, safety: 22 };
+  var FLIP_LEG = 0.5;         // how far a going flip tucks the legs by itself, per unit of flip rate
+  var SPIN_TUCK = 0.3;
+        // how much of pose.tuck the legs take when nothing is flipping (the sim sends 0.35 for a held flat spin: knees stay near 120 degrees)
+  var LEG_TUCK = { flex: 100, abd: 0, splay: 12, rot: 4, knee: 118, ankle: 14, toe: 6 };     // (second pass: was 108 / 132)
+  var LEG_TIGHT = { flex: 112, abd: 0, splay: 15, rot: 4, knee: 132, ankle: 15, toe: 4 };   // a hard flip tuck, hands on the shins
   var LEG_LAYOUT = { flex: -3, abd: 4, splay: 0, rot: 0, knee: 11, ankle: 14, toe: 0 };
   var LEG_SHIFTY = { flex: 82, abd: 2, splay: 4, rot: 0, knee: 102, ankle: 14, toe: 2 };
   var LEG_OPEN = { flex: 38, abd: 6, splay: 2, rot: 0, knee: 50, ankle: 13, toe: -2 };      // opened up: long and calm, knees soft (never a stand in the sky), feet a little apart
@@ -9133,6 +9310,16 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       o.poleD[1].lerp(v3(0.5, 0.15, 0.85 * up), down); o.poleD[0].lerp(v3(-0.3, 0.1, 0.95 * up), down);
       o.rest[0] = o.rest[1] = 0; o.stow *= 1 - down;
     }
+    var lndF0 = 0.3, LND_BRIDGE = 0.2, lndY0 = 0.8, bdAnkG = 0.13;
+    // (round 15) the leg flex (the f of poseRide: knee = 180 - sig - tau) that the knees drawn last frame stand for
+    function flexDrawn() {
+      if (!inited) return 0.3;
+      var k = 0, i, a, b, d;
+      for (i = 0; i < 2; i++) { a = tmpV.subVectors(J.hip[i], J.knee[i]); b = tmpV2.subVectors(J.ankle[i], J.knee[i]); d = a.length() * b.length(); k += d > 1e-6 ? Math.acos(clamp(a.dot(b) / d, -1, 1)) / DEG : 150; }
+      var want = 180 - k / 2, lo = 0.04, hi = 1, m;
+      for (i = 0; i < 12; i++) { m = (lo + hi) / 2; if (8 + 30 * Math.pow(m, 0.8) + 72 * m < want) lo = m; else hi = m; }
+      return (lo + hi) / 2;
+    }
     var hipTmp = { y: 0, z: 0 }, deepEnv = 0, brakeDir = 1, prevBrake = 0, bangEnv = 0, compEnv = 0, lndT = 9, lndPk = 0, lndPrev = 0, prevLean = 0, leanV = 0, readyEnv = 0, rebT = 9, rebA = 0, prevRb = 0, bangHold = 0;
     function gload(v) { return (typeof v === 'number' && v === v) ? clamp(v, 0, 3) : 1; }   // missing = normal load
     // Idle life: three sines that never line up, about -1..1. Nothing a person does repeats on a fixed beat.
@@ -9157,7 +9344,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // (round 14) the landing clock: lndA runs 0 to 1 over the absorption (0.25 s for a light touchdown to 0.45 s for the heaviest), fastest at first.
       // A sketchy landing's seat and hand check ease in on it too (they were whole on the first frame: a drop into a squat within a tenth of a second).
       var compIn = comp, lndA = 1;
-      if (poseSnap) { lndT = 9; lndPk = 0; } else if (compIn > lndPrev + 0.08) { lndT = 0; lndPk = compIn; } else lndT += poseDt;
+      if (poseSnap) { lndT = 9; lndPk = 0; } else if (compIn > lndPrev + 0.08) { lndT = 0; lndPk = compIn; lndF0 = flexDrawn(); } else lndT += poseDt;
       lndPrev = compIn;
       if (lndPk > 0 && lndT < 4) { lndA = Math.min(1, lndT / (0.22 + 0.22 * c01(p.impact))); lndA = 1 - (1 - lndA) * (1 - lndA); back *= lndA; drag *= lndA; }
       var g = gload(p.gforce), tow = c01(p.tow) * (1 - claim), seed = styleOf(p.styleSeed), sv = seed % 3, side = (Math.floor(seed / 3) % 2) ? -1 : 1;
@@ -9310,6 +9497,10 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // finishes it); held over the lip without a pop the rider stays at this height
       f = mix(f, 0.27, 0.93 * drv);
       f = mix(f, 0.02, pop);
+      // (round 15) the landing starts from the legs the rider arrives with. The target used to open on a long leg whatever came down: a rider still
+      // compact from a late grab or a tuck stood up 14 cm in three frames on touchdown (knees 22 degrees in a frame) before sinking. Now the flex on the
+      // frame of the touchdown is the flex drawn the frame before (lndF0) and hands over to the absorption within LND_BRIDGE seconds.
+      if (lndPk > 0 && lndT < LND_BRIDGE) f = mix(f, lndF0, (1 - sstep(lndT / LND_BRIDGE)) * (1 - claim) * (1 - tow));
       var sig = 5 + 30 * Math.pow(f, 0.8), tau = 3 + 72 * f;
       // (round 14) flexed deep for a takeoff or a landing, the flex goes into the ankles and the knees travel forward over the toes: the shins drive
       // into the boot tongues and the thighs stay above level, so the hips sit over the feet, never behind the heels (unless the sim says backseat)
@@ -9608,6 +9799,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
 
     // Direction to look at, in degrees, wrapped to (-180, 180]; straight behind keeps the last chosen shoulder.
     var spotSide = 1;
+    var grabNow = null;                    // the grab poseGrab is drawing (for GRAB_EASE)
     var flipAcc = 0;                       // degrees of flip turned so far in this air (the rig's own count, used when pose.flipPhase is missing)
     var flipN = 0, prevPh = -1;            // flips the sim's flipPhase has come round in this air (a double layout holds its arch between them)
     var airT = 0;                          // seconds since takeoff (0 for a snapped pose)
@@ -9702,7 +9894,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (tm !== undefined) { gl = wob(tm, 1.6, 2.7, 0.9); gl2 = wob(tm, 1.1, 2.3, 3.3); }   // (the reach calibration measures the pose at rest)
       setAirPelvis(o);
       setQ(o.pelQ, def.pel[0], def.pel[1], def.pel[2]);
-      setQ(o.chQ, def.ch[0] + 1.5 * gl2, def.ch[1] + 1.5 * gl, def.ch[2]);
+      setQ(o.chQ, def.ch[0] + 1.5 * gl2, def.ch[1] + 1.5 * gl + (GRAB_LEAN[grabNow] || 0), def.ch[2] + (GRAB_ROLL[grabNow] || 0));
       // the head is free to lead the rotation or spot the landing while the hand stays on the ski
       var hdYaw = def.hd[0] + (spin * 22 + lead * 26) * (1 - 0.4 * flo) + cork * 40 + 3 * gl2;
       hdYaw = mix(hdYaw, clamp(spotYaw, def.ch[0] - 85, def.ch[0] + 85), spot);
@@ -9711,6 +9903,10 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       torsoPoints(o, TP);
       for (i = 0; i < 2; i++) {
         var Lg = mixLeg(def.legs[i], def.legs[i], 0, legTmp2);
+        // (round 15, second pass) a grab brings the ski to the hand, no further: the fold past a right angle is eased (GRAB_EASE of it) and the arm
+        // reaches the rest (the knees were pulled up to 36 to 53 degrees, 30 cm above the hips in a safety)
+        var gE = GRAB_EASE[grabNow] === undefined ? GRAB_EASE.all : GRAB_EASE[grabNow];
+        Lg.knee -= gE * Math.max(0, Lg.knee - 62); Lg.flex -= gE * Math.max(0, Lg.flex - 50);
         var bentK = sstep((Lg.knee - 20) / 60);              // a boned leg stays locked straight
         Lg.knee += 1.6 * gl * (i ? 1 : -0.6) * bentK; Lg.flex += 1.2 * gl2 * (i ? 0.7 : -1) * bentK;
         legFK(o, TP.hip[i], i, Lg);
@@ -9756,6 +9952,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         // a laid-out flip with a japan held is the bow: the arch carries on through the grab
         var layG = p.grab === 'japan' ? layAmount(p) * sstep(c11(p.flipRate) / 0.25) : 0;
         def = tweakedDef(p.grab, Math.max(tweak, 0.75 * layG), mix(c11(p.tweakDir), -1, layG));
+        grabNow = p.grab;
         poseGrab(def, m * spin, m * lead, spot, m * sYaw, flip, o, c01(p['float']), m * c11(p.cork), tm, airTrail(p), 1 - layG);
         if (left) {
           mirrorState(o);
@@ -9782,7 +9979,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       var sgT = lead + spin < 0 ? -1 : 1, sT = set * clamp(Math.abs(lead + spin) * 4, 0, 1) * sgT, aT = Math.abs(sT), setB = set * Math.max(0, flip), setF = set * Math.max(0, -flip);
       var aspin = Math.abs(spin) * (1 - 0.6 * op) * (1 - 0.8 * flo) * (1 - actr), ash = Math.abs(shifty) * free * (1 - op), alead = Math.abs(lead) * free * (1 - 0.5 * op) * (1 - 0.55 * flo) * (1 - actr);
       shifty *= free * (1 - op); lead *= free;
-      var popK = c01(p.pop) * free * (1 - 0.6 * tk) * (1 - ash);      // still extended from the pop
+      var popK = popE * free * (1 - 0.6 * tk) * (1 - ash);      // still extended from the pop (round 15: the rig's own envelope of pose.pop, see popStep)
       setAirPelvis(o);
       // flips: a backflip opens the chest and throws the head back (arch); a front flip crunches, chin to the chest
       // The laid-out backflip, timed by where the body is in the rotation (u: 0 off the lip .. 1 coming round to the landing).
@@ -9830,7 +10027,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       chP = mix(chP, 17, 0.5 * flo * (1 - tk) * (1 - lay));                        // floated: nothing rushed, chest quiet
       // (round 14) a straight air with the knees up is compact, the chest over the knees: with the chest upright it read as sitting on a chair in the sky
       var cmpA = sstep((airT - 0.12) / 0.32) * free * (1 - tk) * (1 - lay) * (1 - op) * (1 - ash) * (1 - flo) * (1 - fb) * (1 - popK) * (1 - sstep(aspin / 0.3)) * (1 - alead);
-      chP += 26 * cmpA; pelP += 4 * cmpA;
+      chP += 6 * cmpA; pelP += 1 * cmpA;   // (second pass: the legs are long now, the chest no longer has knees to fold over)
       var setL = 1 - 0.7 * lb;                             // (a layout has its own throw, timed by the phase)
       pelP += (-8 * setB + 5 * setF) * setL; chP += (-30 * setB + 24 * setF) * setL; hdP += (-26 * setB + 18 * setF) * setL - 6 * Math.abs(cork);   // the throw: back = chest opening to the sky, front = chin tucked
       hdP = mix(hdP, 12, actr); hdP = mix(hdP, 24, astp * free);                   // eyes down the landing; eyes on the snow when stepping off
@@ -9857,8 +10054,11 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       setQ(o.chQ, chYaw, chP, chRoll);
       setQ(o.hdQ, hdYaw, mix(hdP, hdSpot, spot * (1 - actr)), chRoll * 0.4 + (sv === 2 ? 4 : 0) * free * (1 - lb) - cork * 14);
       torsoPoints(o, TP);
-      var L = tk > 0 ? mixLeg(LEG_AIR, LEG_TUCK, tk, legTmp) : mixLeg(LEG_AIR, LEG_LAYOUT, lay, legTmp);
-      if (tk > 0 && afl > 0) L = mixLeg(L, LEG_TIGHT, tk * afl, legTmp);
+      // (round 15, second pass) the legs tuck for a flip; a tuck held through a flat spin only softens the knees (SPIN_TUCK of it)
+      // (a flip that is going pulls the knees in to about a right angle on its own, FLIP_LEG; held tucked it folds to about 55 degrees)
+      var tkL = clamp(tk * mix(SPIN_TUCK, 1, sstep(afl / 0.2)) + FLIP_LEG * afl * (1 - lay) * (1 - op), 0, 1);
+      var L = tk > 0 ? mixLeg(LEG_AIR, LEG_TUCK, tkL, legTmp) : mixLeg(LEG_AIR, LEG_LAYOUT, lay, legTmp);
+      if (tk > 0 && afl > 0) L = mixLeg(L, LEG_TIGHT, tkL * afl, legTmp);
       // backflip: the legs trail and the hips open; a laid-out front flip pikes a touch
       L.flex += -fb * (1 - tk) * 10 + ff * lay * 14; L.knee += fb * (1 - tk) * (14 + 4 * lay);
       if (lb > 0) {                                        // legs long and together: straight off the lip, trailing in the arch, then dropped under the body
@@ -9868,14 +10068,14 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // a straight air is not a stand in the sky: once the pop has passed the knees come up under the body toward the top of the
       // flight, then the legs let go toward the snow (landingPrep reaches the rest of the way)
       var apex = sstep((airT - 0.12) / 0.32) * free * (1 - tk) * (1 - lay) * (1 - op) * (1 - ash) * (1 - flo);
-      if (apex > 0) { L.flex += 16 * apex; L.knee += 22 * apex; }
+      if (apex > 0) { L.flex += 4 * apex; L.knee += 6 * apex; }   // (second pass: 16 / 22 before, the knees at 70 degrees)
       // a spin let go early floats round opened up for a long time: after a moment the knees come up a little under a tall chest (sitting
       // easy in the air, waiting for the landing), and the reach for the snow takes them down again
       if (poseSnap) openT = open > 0.5 ? 1 : 0; else openT = open > 0.5 ? openT + poseDt : 0;
       var opSit = op * sstep((openT - 0.25) / 0.45) * free * (1 - lay);
       if (ash > 0) L = mixLeg(L, LEG_SHIFTY, ash, legTmp);
       if (op > 0) L = mixLeg(L, LEG_OPEN, op, legTmp);
-      if (opSit > 0) { L.flex += 18 * opSit; L.knee += 26 * opSit; }
+      if (opSit > 0) { L.flex += 6 * opSit; L.knee += 10 * opSit; }
       if (popK > 0) L = mixLeg(L, LEG_POP, popK, legTmp);
       for (i = 0; i < 2; i++) {
         sx = i ? 1 : -1;
@@ -10130,12 +10330,23 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (poEnv < 0.01) poEnv = 0;
       poLast = mode; poW = sstep(poEnv);
     }
+    // (round 15) the pop as drawn. The sim holds pose.pop at 1 for a tenth of a second and has it gone by 0.27 s; drawn as sent (round 14) the legs shot
+    // out and folded again inside a quarter second, on filters made four times quicker for it (a knee turned 12 to 22 degrees in a frame off a lip, a rail
+    // end or a hop). popE follows the sim's value up at once and lets it go later and more slowly (POP_FALL), so the extension has time to finish on
+    // filters close to their normal pace and the legs come up into the trick without a hitch. drvE remembers how far the drive up the takeoff got: a
+    // pop the legs were already driving into (a kicker) finishes quicker than one from a low stance with no drive (a rail end, a hop).
+    var popE = 0, drvE = 0, POP_FALL = 0.085, POP_QUICK = 0.42;
+    function popStep(p, mode) {
+      var pin = mode === 'air' ? c01(p.pop) : 0;
+      if (poseSnap || !(poseDt > 0) || pin >= popE) popE = pin; else popE += (pin - popE) * (1 - Math.exp(-poseDt / POP_FALL));
+      if (mode === 'ride') drvE = c01(p.drive); else if (mode !== 'air') drvE = 0;
+    }
     function computeTarget(p, o) {
       tgtSpec[0] = tgtSpec[1] = null; tgtGround = 0; tgtTau = TAU;
       o.rest[0] = o.rest[1] = 0; o.hold[0] = o.hold[1] = 0; o.lift[0] = o.lift[1] = 0; o.stow = 0; o.bend = 0; BD.free = 0; BD.kOutT = 0; BD.kTwT = 0; // (round 13: boardRide sets the free back foot)
       var mode = p.mode || 'ride';
       if (mode !== 'air' || poseSnap) { flipAcc = 0; flipN = 0; prevPh = -1; airT = 0; } else airT += poseDt;
-      pressOutStep(p, mode);
+      pressOutStep(p, mode); popStep(p, mode);
       if (mode === 'ride' && poW > 0) {                  // (round 13) the press out eased into the landing: drawn as a press on the snow that lets go
         for (var pk in poPose) delete poPose[pk];
         for (pk in p) poPose[pk] = p[pk];
@@ -10167,7 +10378,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     // (round 13) in a grab the knees open out toward the nose and the tail so the board can come up between them: kOutT is the pose's
     // (0 = knees over the toe edge, 1 = out toward the ends), kOut follows it in solve() on its own easing
     // kTw / kTwT: both knees driven across toward the nose (+) or the tail (-), deg (a mute drives them across, a stalefish clears the back leg)
-    BD.kOut = 0; BD.kOutT = 0; BD.kTw = 0; BD.kTwT = 0; BD.gT = 0; BD.gId = null; BD.rel = 9; BD.tw = 0; BD.twD = 0; var bdKq = new Q4();
+    BD.nUpE = 0; BD.kOut = 0; BD.kOutT = 0; BD.kTw = 0; BD.kTwT = 0; BD.gT = 0; BD.gId = null; BD.rel = 9; BD.tw = 0; BD.twD = 0; var bdKq = new Q4();
     var bdP = new V3(), bdQ = new Q4(), bdQ2 = new Q4(), bdQa = new Q4(), bdQb = new Q4(), bdV = new V3(), bdV2 = new V3(), bdY = new V3(0, 1, 0), bdZ = new V3(), bdX = new V3();
     function boardSetup(g) {
       var d = GEAR && GEAR.boardDims ? GEAR.boardDims(g.board) : { len: 1.55, waist: 0.25, nose: 0.29, tail: 0.286, noseLen: 0.15, tailLen: 0.15, noseRise: 0.055, tailRise: 0.062,
@@ -10264,7 +10475,10 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // (round 14, as the skier) the landing is absorbed over 0.25 to 0.45 s over both legs instead of dropped into on the first frame; pose.drive is the
       // push up the last of the takeoff (the ollie, in the air, finishes it: boardAir)
       var drv = c01(p.drive) * (1 - claim), lndA = 1;
-      if (poseSnap) { lndT = 9; lndPk = 0; } else if (comp0 > lndPrev + 0.08) { lndT = 0; lndPk = comp0; } else lndT += poseDt;
+      // (round 15) the height of the hips over the board as drawn last frame: the landing starts from it (see lndF0 in poseRide)
+      var hipH = inited ? J.pelvis.y - 0.5 * (J.ankle[0].y + J.ankle[1].y) : 0.7;
+      if (poseSnap) { lndT = 9; lndPk = 0; } else if (comp0 > lndPrev + 0.08) { lndT = 0; lndPk = comp0; lndY0 = clamp(hipH + bdAnkG, 0.45, 0.95); } else lndT += poseDt;
+      if (inited && ground > 0.98 && lndT > 0.6) bdAnkG = 0.5 * (J.ankle[0].y + J.ankle[1].y);
       lndPrev = comp0;
       if (lndPk > 0 && lndT < 4) { lndA = Math.min(1, lndT / (0.22 + 0.22 * impact)); lndA = 1 - (1 - lndA) * (1 - lndA); comp = Math.min(2.5 * comp, lndPk) * lndA; back *= lndA; if (lndT < 0.8) low *= sstep((lndT - 0.25) / 0.55); }
       var BL = bangLv, abS = sstep((c01(p.afterbang) - BL.a0) / 0.5) * BL.k;
@@ -10302,6 +10516,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // --- the body: hips over the board, inclined into the edge; heelside sits down and back, toeside drives the hips and knees in ---
       var yP = 0.87 - 0.18 * crouch * (1 - 0.6 * drv) - 0.08 * low - 0.29 * comp * (0.6 + 0.4 * impact) + 0.04 * bang + 0.05 * rdy - 0.04 * pw - 0.05 * ap - 0.06 * skid;
       yP -= 0.11 * Math.sin(eT) + 0.17 * Math.sin(eH);
+      if (lndPk > 0 && lndT < LND_BRIDGE) yP = mix(yP, lndY0, (1 - sstep(lndT / LND_BRIDGE)) * (1 - claim) * (1 - tow));   // (round 15) the landing starts from the legs the rider arrives with
       var fP = 0.44 * Math.sin(eT * 0.85) - 0.42 * Math.sin(eH * 0.85) - 0.015 + 0.02 * crouch + 0.03 * bang;
       var nP = 0.22 * press - 0.07 * pw * dir - 0.08 * back * dir + 0.025 * drift * rdy;
       var pelPitch = 12 + 22 * crouch + 10 * low + 18 * comp + 0.42 * dT - 0.20 * dH - 10 * bang + 6 * ap;
@@ -10426,12 +10641,20 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         // hips to ankles, vertically: knees up a little, tucked up, laid out long, reaching for the snow before the landing
         var uu = Math.max(0, tuck);
         // (round 14) pose.pop: the ollie stands the legs long off the lip (the nose already up, the tail leaving last), then the knees come up
-        var Lh = clamp(0.62 - 0.29 * uu + 0.16 * lay + 0.17 * land * (1 - uu) + 0.05 * open + 0.24 * c01(p.pop) * (1 - uu) * sstep((airT + 0.04) / 0.19), 0.30, 0.86);
+        // (round 15, second pass) the legs ride long in a straight air or a flat spin (hips 0.765 m over the ankles, knees about 120 degrees; 0.62 and 89
+        // degrees before); a tuck held with no flip only softens them (SPIN_TUCK of it), a flip still pulls the board up to 0.33
+        uu *= mix(SPIN_TUCK, 1, sstep(flipR / 0.2));
+        var Lh = clamp(0.765 - 0.435 * uu + 0.06 * lay + 0.05 * land * (1 - uu) + 0.05 * open + 0.24 * popE * (1 - uu) * sstep((airT + 0.04) / 0.19), 0.30, 0.86);
         // (round 13) let go of a grab, the legs first push the board away down (so the feet swing clear of the hips, never folding a leg past them)
         if (BD.gId) BD.rel = 0; else if (!poseSnap) BD.rel += poseDt;
         var Py = P0.y, yB = Py - Lh - ANKLE_Y - 0.20 * Math.exp(-BD.rel / 0.22) * (poseSnap ? 0 : 1);
         // the board: the ollie's nose-up fading, level after; tilted in a spin so its base shows, the nose up a touch; turned with the hips
         var nUp = 13 * ol * dirA + 5 * aS * (1 - land) - poDir * 17 * poW, tUp = -12 * spin * (1 - land) * (1 - lay);   // (round 13: a press out keeps its pressed end down)
+        // (round 15) never a locked knee: with the board tipped (the ollie's nose up, a spin's tilt) the lower foot is further from its hip, and at 0.86 that
+        // leg stood dead straight (knee 170 degrees), where a centimeter of travel is 10 degrees of knee: 17 to 26 degrees in a frame coming off it
+        // (the feet follow on filters, so the tip the legs must allow for is the largest of the last tenth of a second or so: BD.nUpE)
+        if (poseSnap || !(poseDt > 0) || Math.abs(nUp) > BD.nUpE) BD.nUpE = Math.abs(nUp); else BD.nUpE += (Math.abs(nUp) - BD.nUpE) * (1 - Math.exp(-poseDt / 0.14));
+        Lh = Math.min(Lh, 0.815 - 0.27 * Math.sin(Math.min(30, BD.nUpE) * DEG)); yB = Py - Lh - ANKLE_Y - 0.20 * Math.exp(-BD.rel / 0.22) * (poseSnap ? 0 : 1);
         setQ(bdQa, pelYaw * 0.8, -nUp, -k * tUp);
         bdP.set(k * (0.05 - 0.03 * lay), yB, 0);
         boardPut(o, bdP, bdQa);
@@ -12409,7 +12632,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         var overN = 0, overT = 0;
         for (k = 0; k < ids.length; k++) for (tw = 0; tw <= 1; tw += 0.5) for (var dr = -1; dr <= 1; dr += (tw > 0 ? 1 : 3)) {
           tgtSpec[0] = tgtSpec[1] = null;
-          poseGrab(tweakedDef(ids[k], tw, dr), 0, 0, 0, 0, 0, TC);
+          grabNow = ids[k]; poseGrab(tweakedDef(ids[k], tw, dr), 0, 0, 0, 0, 0, TC);
           for (i = 0; i < 2; i++) if (tgtSpec[i]) {
             var over = TC.hand[i].distanceTo(TP.shoulder[i]) - REACH;
             if (k < 2) overT = Math.max(overT, over); else overN = Math.max(overN, over);
@@ -12548,6 +12771,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       tmpM.makeBasis(bX, bY, bZ);
       mesh.quaternion.setFromRotationMatrix(tmpM);
     }
+    var gDrop = 0, landK = 0;
     var solvePel = new V3(), shBase = [new V3(), new V3()], armSide = new V3(), towPoint = new V3();
     jointList.push(shBase[0], shBase[1]);
     var kneeMem = [new V3(), new V3()], elbMem = [new V3(), new V3()], maxSwivel = -1;   // -1 = unlimited (snap)
@@ -12560,7 +12784,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       boardFromFeet(s, bdP, bdQ);
       var fa = 0, i;
       if (s.bend > 0.002) { fa = Math.asin(clamp(tmpV.set(0, 0, 1).applyQuaternion(bdQ).y, -1, 1)); fa = clamp(fa * s.bend * (ground + 0.8 * (1 - ground)), -FLEX_MAX, FLEX_MAX); }   // (round 13: a press out stays flexed in the air)
-      if (ground > 0.001) bdP.y -= (bdLowest(bdP, bdQ, fa) - liftBase) * ground;
+      if (ground > 0.001) { var gdy = (bdLowest(bdP, bdQ, fa) - liftBase) * ground; bdP.y -= gdy; if (gdy > 0) gDrop = gdy; }
       BD.flex = fa; bdFlexU.value = fa; BD.P.copy(bdP); BD.Q.copy(bdQ);
       for (i = 0; i < 2; i++) { skiFlex[i] = 0; flexU[i].value = 0; boardFoot(i); }
       if (BD.free > 0.001) { // (round 13) the back foot out of its binding, on the snow beside the board (boardRide: BD.free*)
@@ -12617,6 +12841,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       // --- skis (keep the lowest base point on the surface when riding or sliding a rail; a skating ski may lift,
       //     and in a press only the pressed end touches) ---
       var liftBase = Math.max(0, Math.min(s.lift[0], s.lift[1]));   // one ski always stays on the snow, also halfway between two poses that each lift one
+      gDrop = 0;
       if (BD.on) solveBoardFeet(s, liftBase);                         // (round 12) a snowboard: both feet on one board
       else for (i = 0; i < 2; i++) {
         var sp = J.skiPos[i].copy(s.skiP[i]), sq = J.skiQuat[i].copy(s.skiQ[i]).normalize();
@@ -12625,13 +12850,17 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           fa = Math.asin(clamp(tmpV.set(0, 0, 1).applyQuaternion(sq).y, -1, 1));
           fa = clamp(fa * s.bend * (ground + 0.8 * (1 - ground)), -FLEX_MAX, FLEX_MAX);
         }
-        if (ground > 0.001) sp.y -= (skiLowest(sp, sq, fa) - (s.lift[i] - liftBase)) * ground;
+        if (ground > 0.001) { var gdy = (skiLowest(sp, sq, fa) - (s.lift[i] - liftBase)) * ground; sp.y -= gdy; if (gdy > 0) gDrop += 0.5 * gdy; }
         skiFlex[i] = fa; flexU[i].value = fa;
         J.ankle[i].set(0, ANKLE_Y, ANKLE_Z).applyQuaternion(sq).add(sp);
       }
 
       // --- pelvis: on snow it gives way (drops or rises) before a ski would have to leave the ground ---
-      var pel = solvePel.copy(s.pel);
+      // (round 15) on a touchdown the ground rule above sets the feet down onto the snow within three frames while the hips were still coming down on
+      // their own spring from the air pose: the legs stretched 5 to 14 cm and the knees opened 10 to 22 degrees in the frames after contact, the upper
+      // body stalling in the air before it sank. For the first moments after a landing (landK) the hips come down with the feet instead: the legs keep
+      // the length the filters hold, and the landing's give (LAND_GIVE in stepFilters) and absorption (poseRide) run from there.
+      var pel = solvePel.copy(s.pel); pel.y -= gDrop * landK;
       if (ground > 0.001) {
         for (pass = 0; pass < 3; pass++) {
           for (i = 0; i < 2; i++) {
@@ -12692,7 +12921,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         var v = v3().subVectors(tgt, sh);
         d = v.length();
         if (d > 1e-5) { sh.addScaledVector(v, PROTRACT * sstep((d - 0.45) / 0.22) / d); v.subVectors(tgt, sh); d = v.length(); }
-        if (BD.on && d > ARM_MAX - 0.06) { var dS = ARM_MAX - 0.06 + 0.06 * Math.tanh((d - ARM_MAX + 0.06) / 0.06); v.multiplyScalar(dS / d); tgt.copy(sh).add(v); d = dS; }   // (round 13) a snowboarder's arm eases out to its reach instead of locking straight
+        if (d > ARM_MAX - 0.06) { var dS = ARM_MAX - 0.06 + 0.06 * Math.tanh((d - ARM_MAX + 0.06) / 0.06); v.multiplyScalar(dS / d); tgt.copy(sh).add(v); d = dS; }   // (round 13) a snowboarder's arm eases out to its reach instead of locking straight (round 15: a skier's too: a grab reached for while the legs were still long from the pop locked the elbow straight at 1600 to 1800 degrees a second)
         if (d > ARM_MAX || d < ARM_MIN) { v.multiplyScalar(clamp(d, ARM_MIN, ARM_MAX) / (d || 1)); tgt.copy(sh).add(v); }
         J.hand[i].copy(tgt);
         if (!cur[i]) J.contact[i].copy(tgt);
@@ -13118,7 +13347,11 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
               if (cur[i] && att[i] > 0.01) { S1.hand[i].subVectors(J.hand[i], shBase[i]); S2.hand[i].copy(S1.hand[i]); handV[i].set(0, 0, 0); }
               cur[i] = curStore[i]; cur[i].ski = sp.ski; cur[i].x = sp.x; cur[i].y = sp.y; cur[i].z = sp.z; att[i] = 0;
             }
-            att[i] = Math.min(1, att[i] + dt / T_ATTACH);
+            // (round 15) the hand goes to the ski as the ski comes within reach: with the legs still long from the pop the contact is further than the arm,
+            // and the reach used to run on regardless, locking the elbow straight (20 to 30 degrees in a frame) and waiting there for the knees to come up
+            var reachK = 1;
+            if (cur[i] && att[i] > 0 && att[i] < 1) reachK = clamp((ARM_MAX + 0.10 - J.contact[i].distanceTo(J.shoulder[i])) / 0.25, 0.12, 1);
+            att[i] = Math.min(1, att[i] + dt / T_ATTACH * reachK);
           } else if (cur[i]) {
             // let go: the free hand starts from wherever the hand is right now
             S1.hand[i].subVectors(J.hand[i], shBase[i]); S2.hand[i].copy(S1.hand[i]); handV[i].set(0, 0, 0);
@@ -13128,9 +13361,15 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
         // Explosive moves are not eased in: the legs and the hips snap through the pop off the lip (pose.pop) and give at once on touchdown,
         // then everything settles on its usual springs. tsL scales the leg and hip time constants for that moment.
         var mNow = pose.mode || 'ride';
-        if (mNow !== 'air' && filtMode === 'air') landT = 0; else landT += dt;
+        // (round 15) on the frame of a touchdown the hips are given the downward speed the snow just took from the feet (in proportion to the sim's
+        // compress, which is 0.15 per m/s of it): they keep sinking at once and the absorption takes over, instead of stopping dead for two frames
+        if (mNow !== 'air' && filtMode === 'air') { landT = 0; pelV.y -= LAND_GIVE * c01(pose.compress); } else landT += dt;
+        landK = mNow === 'air' ? 0 : 1 - sstep((landT - 0.25) / 0.25);
         filtMode = mNow;
-        var tsL = ts * (1 - 0.74 * c01(pose.pop) * (mNow === 'air' ? 1 : 0.6)) * (1 - 0.5 * Math.exp(-landT / 0.10) * (mNow === 'ride' ? 1 : 0));
+        // (round 15) the legs finish the pop a little quicker than they do anything else, by how much of the drive they carried over the lip, and no more
+        // (round 14: 0.26 of the time constant on the frame of the takeoff, which drew the extension as a step); the landing is absorbed on the rig's own
+        // clock (lndT in poseRide), so the legs are no longer hurried on touchdown either (0.5 before)
+        var tsL = ts * (1 - (mNow === 'air' ? POP_QUICK * popE * drvE : 0.44 * c01(pose.pop))) * (1 - LAND_QUICK * Math.exp(-landT / 0.10) * (mNow === 'ride' ? 1 : 0));
         // (round 12, contract 1) while the sim winds the body up the takeoff and lets it go at the lip (pose.set with pose.windT, or the coil left in
         // the air), the trunk is drawn as sent: no lag that would push the peak past the lip. The unwind runs from the top down: the shoulders on the
         // quickest spring, the hips after them, the skis last (legs unchanged).
@@ -13153,6 +13392,12 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
           for (i = 0; i < 2; i++) {
             S2.skiP[i].lerp(S1.skiP[i], kL); S2.skiQ[i].slerp(S1.skiQ[i], kL);
             S2.lift[i] += (S1.lift[i] - S2.lift[i]) * kL;
+          }
+          // (round 15) a snowboard is one rigid plank that has to come level with the snow at once: its tilt (not the feet's positions, so not the leg
+          // lengths) still follows at the old touchdown pace (0.5 of the time constant for a tenth of a second)
+          if (BD.on && mNow === 'ride' && landT < 0.4 && kL < 1) {
+            var kLq = 1 - Math.exp(-dt / (TAU_LEG * tsL * gSlow * (1 - 0.5 * Math.exp(-landT / 0.10)) / (1 - LAND_QUICK * Math.exp(-landT / 0.10)))), kX = clamp((kLq - kL) / (1 - kL), 0, 1);
+            for (i = 0; i < 2; i++) { S1.skiQ[i].slerp(T.skiQ[i], kX); S2.skiQ[i].slerp(S1.skiQ[i], kX); }
           }
           springSetup(PEL_W / tsL, PEL_Z, dt); spring3(S2.pel, pelV, S1.pel);
           springSetup(PELQ_W * (1 + 0.6 * windK) / (ts * gSlow), mix(PELQ_Z, 0.92, Math.min(1, (gSlow - 1) / 3.4)), dt); springQ(S2.pelQ, pelQV, S1.pelQ);
@@ -17783,7 +18028,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       var BW = 512, BH = 288, F = '"Arial Black", "Helvetica Neue", Arial, sans-serif', bc = canvas(BW, BH), oc = canvas(BW, BH), bg = bc.getContext('2d'), og = oc.getContext('2d');
       var bt = new THREE.CanvasTexture(bc), ot = new THREE.CanvasTexture(oc), rt = null, src = null, key = null, info = null, acc = '#' + ('000000' + TH.accent.toString(16)).slice(-6);
       [bt, ot].forEach(function (t) { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; allTextures.push(t); });
-      function num(v) { v = +v || 0; return Math.abs(v) >= 1000 || v === Math.round(v) ? String(Math.round(v)) : v.toFixed(2); }
+      function num(v) { v = +v || 0; return Math.abs(v) >= 1000 || v === Math.round(v) ? Math.round(v).toLocaleString('en-US') : v.toFixed(2); } // (round 15: thousands with commas)
       function cut(t, n) { t = String(t === undefined || t === null ? '' : t).toUpperCase(); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
       // a trick name in full: as large as fits in maxW (from `size` down to `min`), on two lines if one will not do (y is the middle of the line)
       function fit(g, t, x, y, maxW, size, min) {
@@ -20223,7 +20468,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     var btex = new THREE.CanvasTexture(bcv), otex = new THREE.CanvasTexture(ocv), rtex = null, rsrc = null, info = null, infoKey = null, shown = { title: null, score: null, last: null, rows: null, replay: false };
     [btex, otex].forEach(function (t) { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; textures.push(t); });
     var accent = '#' + ('000000' + ((world && world.theme && world.theme.accent) || 0x1b4fa8).toString(16)).slice(-6);
-    function num(v) { v = +v || 0; return Math.abs(v) >= 1000 || v === Math.round(v) ? String(Math.round(v)) : v.toFixed(2); }
+    function num(v) { v = +v || 0; return Math.abs(v) >= 1000 || v === Math.round(v) ? Math.round(v).toLocaleString('en-US') : v.toFixed(2); } // (round 15: thousands with commas)
     function cut(t, n) { t = String(t === undefined || t === null ? '' : t).toUpperCase(); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
     function fitText(g, t, x, y, maxW, size, min) {
       t = String(t === undefined || t === null ? '' : t).toUpperCase();
@@ -32721,12 +32966,13 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' }); }
     catch (e) { fail('This device or browser could not start WebGL, which the game needs to draw the park.'); return; }
     loadSettings();
-    dpr = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1600);
     var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     quality = SET.quality === 'auto' ? autoQuality() : SET.quality; shadowsOn = quality === 'high'; // auto starts high and steps down if frames run slow
+    paceLoad(); renderer.setPixelRatio(dpr); // (round 15: or where this phone settled last time)
     touchMode = coarse; document.body.classList.toggle('touch', touchMode);
     var de = document.documentElement;
     if (!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (de.requestFullscreen || de.webkitRequestFullscreen))) $('rowFull').hidden = true;
@@ -32744,7 +32990,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     PARK.PARKS.forEach(function (p) { bests[p.id] = +(store('parklaps.best.' + p.id) || 0) || 0; });
     if (old > (bests.sunny || 0)) bests.sunny = old;
     var saved = store('parklaps.park'); if (saved && bests[saved] !== undefined) parkId = saved;
-    window.__park = { input: input, skier: skier, camera: camera, start: function () { startRun(); }, hook: null, cam: cam, feel: function (cmd, arg) { return feelInfo(cmd, arg); }, loadPark: loadPark, startRide: startRide, endRide: endRide, skipRide: function () { skipRide(); }, ride: ride,
+    window.__park = { input: input, skier: skier, camera: camera, start: function () { startRun(); }, hook: null, cam: cam, feel: function (cmd, arg) { return feelInfo(cmd, arg); }, pace: function () { return { dpr: dpr, shadows: renderer.shadowMap.enabled, quality: quality, iv: PACE.iv, late: PACE.late, ceil: PACE.ceil, noShadow: PACE.noShadow, capped: !!PACE.capped, wantLow: PACE.wantLow, log: PACE.log.slice() }; }, loadPark: loadPark, startRide: startRide, endRide: endRide, skipRide: function () { skipRide(); }, ride: ride,
       step: function (dt) { frame(dt, true); }, render: function () { renderer.render(scene, camera); }, settings: SET, setSetting: setSetting, replay: rep, tools: tools, setMode: setMode, addTool: addTool, mode: function () { return extMode; },
       info: function () { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, park: parkId, quality: quality, shadows: renderer.shadowMap.enabled, seed: seedNow, hour: clock.h }; } };
     loadPark(parkId); scoreGuide();
@@ -33159,7 +33405,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   }
   function setSetting(k, v) {
     if (!SET_OK[k] || SET_OK[k].indexOf(v) < 0) return;
-    store('parklaps.' + k, v); SET[k] = k === 'sound' || k === 'haptics' || k === 'hints' || k === 'lefty' ? v === '1' : v;
+    store('parklaps.' + k, v); SET[k] = k === 'sound' || k === 'haptics' || k === 'hints' || k === 'lefty' || k === 'zoom' ? v === '1' : v; // (round 15: zoom was left as the string '0', which is true: turned off in Settings it stayed on until the next launch)
     applySettings(k); if (k === 'haptics') buzz(20);
   }
   function hintsOn() { return SET.hints; }
@@ -33309,7 +33555,8 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
 
   // ------------------------------------------------------------------ flow
   function startRun(keep) {
-    initAudio();
+    initAudio(); paceRun();
+    if (quality !== 'low' && !rep.rt) replayReady(); // (round 15) the replay's second rider is built here, behind the start of the first run: it used to be built 0.75 s after the first good landing, a freeze of 200 to 380 ms on the test machine in the middle of the ride-out
     endRide(false);
     if (!touchMode && !store('parklaps.keyhint')) { store('parklaps.keyhint', '1'); setTimeout(function () { note('Keys: A / D steer, W skate, Space jump, J grab, B butter, C brake. H for all controls.', 6); }, 600); } // (round 13) once, on a computer
     if (isRandom() && keep !== true && !shuffleFresh && !compActive() && !roomKeeps()) reshuffle(); // a new park for every run, unless this one is being ridden again (or a contest is on: everyone rides the same one)
@@ -33496,6 +33743,11 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     if (quality === 'low' || !renderer || !renderer.readRenderTargetPixels) return false;
     try {
       var rs = world && (world.replaySize || (world.screens && world.screens.size)), W = rs ? clamp(Math.round(rs[0]), 160, 320) : 192, H = Math.round(W * 9 / 16); rep.W = W; rep.H = H; rep.rt = new THREE.WebGLRenderTarget(W, H); rep.px = new Uint8Array(W * H * 4);
+      // (round 15) The replay's target is given the screen's own color encoding, so its pass draws with the shader programs the page already has. Left
+      // linear, every material in view was compiled a second time on the first replay frame (32 programs became 63 in the test run: a freeze in
+      // the ride-out of the first good trick) and switched program twice on every replay frame after that. The pixels read back are turned to the
+      // linear values the canvas was given before (rep.lut), so the footage looks as it did.
+      if (renderer.outputEncoding !== undefined && THREE.sRGBEncoding !== undefined && renderer.outputEncoding === THREE.sRGBEncoding) { rep.rt.texture.encoding = THREE.sRGBEncoding; rep.lut = new Uint8Array(256); for (var li = 0; li < 256; li++) { var lc = li / 255; rep.lut[li] = Math.round(255 * (lc <= 0.04045 ? lc / 12.92 : Math.pow((lc + 0.055) / 1.055, 2.4))); } }
       rep.cv = document.createElement('canvas'); rep.cv.width = W; rep.cv.height = H; rep.ctx = rep.cv.getContext('2d'); rep.img = rep.ctx.createImageData(W, H);
       rep.cam = new THREE.PerspectiveCamera(27, W / H, 1, 1200);
       rep.ghost = PARK.createSkier(THREE, skierOpts()); rep.gh = new THREE.Group(); rep.gh.add(rep.ghost.group); rep.gh.visible = false; scene.add(rep.gh);
@@ -33522,7 +33774,9 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   function stopReplay() { if (!rep.on) return; rep.on = false; rep.clip = null; if (world && world.setReplay) { try { world.setReplay(null); } catch (e) {} } }
   function stepReplay(dt) {
     if (!rep.on || !rep.clip) return;
-    rep.acc += dt; if (rep.acc < 1 / 15) return; rep.acc = 0; // drawn at a reduced rate: a second pass of the scene, small
+    rep.acc += dt; if (rep.acc < 1 / 15) return;
+    if (!rep.card && started && !paused && (sim.state.mode === 'air' || sim.state.mode === 'rail' || PACE.lip < 1.5)) return; // (round 15) the second pass of the scene is not drawn through a wind-up, an air or a rail: the clip waits, the trick gets every frame
+    rep.acc = 0; // drawn at a reduced rate: a second pass of the scene, small
     if (!(rep.card && sheetNow === 'card') && !screenInView()) { rep.i += 4; if (rep.i >= rep.clip.length) { rep.i = 0; if (++rep.loops >= 3) stopReplay(); } return; } // nobody can see a screen: do not draw
     var c = rep.clip, n = c.length, f = c[Math.min(n - 1, Math.floor(rep.i))], k, pk = 0, lo = n, hi = 0;
     for (k = 0; k < n; k++) if (c[k].air) { if (k < lo) lo = k; if (k > hi) hi = k; }
@@ -33535,7 +33789,9 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     try {
       var RW = rep.W, RH = rep.H;
       renderer.setRenderTarget(rep.rt); renderer.render(scene, rep.cam); renderer.readRenderTargetPixels(rep.rt, 0, 0, RW, RH, rep.px); renderer.setRenderTarget(null);
-      var d = rep.img.data, row, W4 = RW * 4; for (row = 0; row < RH; row++) d.set(rep.px.subarray((RH - 1 - row) * W4, (RH - row) * W4), row * W4);
+      var d = rep.img.data, row, W4 = RW * 4, lut = rep.lut, px = rep.px, pi, po, pe;
+      if (lut) for (row = 0; row < RH; row++) { pi = (RH - 1 - row) * W4; po = row * W4; for (pe = po + W4; po < pe; po += 4, pi += 4) { d[po] = lut[px[pi]]; d[po + 1] = lut[px[pi + 1]]; d[po + 2] = lut[px[pi + 2]]; d[po + 3] = px[pi + 3]; } }
+      else for (row = 0; row < RH; row++) d.set(px.subarray((RH - 1 - row) * W4, (RH - row) * W4), row * W4);
       rep.ctx.putImageData(rep.img, 0, 0); rep.frames++;
       if (slow) { rep.ctx.fillStyle = '#ff6a13'; rep.ctx.fillRect(RW - 44, RH - 18, 38, 12); rep.ctx.fillStyle = '#0d1a2b'; rep.ctx.font = 'bold 9px sans-serif'; rep.ctx.fillText('SLOW', RW - 37, RH - 9); } // (the world puts its own REPLAY bug on the screens)
       if (rep.card && sheetNow === 'card') { var cc = $('cardClip').getContext('2d'); if (cc) cc.drawImage(rep.cv, 0, 0, cc.canvas.width, cc.canvas.height); }
@@ -33704,7 +33960,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   // it starts to let go over the last fifth and eases back to the riding view after the touchdown. (2) Speed is felt calmly: the field of view opens by at
   // most 8 degrees between 12 and 25 m/s through a slow spring, and under 8 m/s the lens sits a little lower and closer. (3) At speed in a park the
   // lens does not follow small changes of heading (yawCalm): a correction of a few degrees to line up a feature moves the rider across a still frame.
-  var CAMF = { fovL: 55, fovP: 69, fovAirL: 46, fovAirP: 60, fovSpeed: 8, distAirL: 3.8, distAirP: 4.0, hgtAirL: 1.4, hgtAirP: 1.6, orbL: 0.6, orbP: 0.21 };
+  var CAMF = { fovL: 55, fovP: 69, fovAirL: 46, fovAirP: 60, fovSpeed: 8, distAirL: 3.8, distAirP: 4.0, hgtAirL: 1.4, hgtAirP: 1.6, orbL: 0.6, orbP: 0.21, carry: 7, carryG: 80 };
   function fovSpeed(sp) { return CAMF.fovSpeed * M.smooth(12, 25, sp); }
   // the heading the lens takes for a heading th of the rider (rad from straight down the park) at speed sp: all of it at low speed; above about
   // 14 m/s a small heading is mostly left out (a tenth of it) and a big one is followed less about 14 degrees
@@ -33799,7 +34055,10 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       if (vh > 1.5) { var wf = crash ? 0 : 0.3; tx = vx / vh * (1 - wf) + tx * wf; tz = vz / vh * (1 - wf) + tz * wf; var tl = Math.sqrt(tx * tx + tz * tz) || 1; tx /= tl; tz /= tl; }
     } else if (vh > 1.5) { tx = vx / vh; tz = vz / vh; if (!crash && tz < 0) { var yc = yawCalm(Math.atan2(tx, -tz), vh); tx = Math.sin(yc); tz = -Math.cos(yc); } }
     var air = st.mode === 'air' ? st.air : null, big = air && !air.hop ? clamp((air.T - 0.6) / 1.3, 0, 1) : 0;
-    var alt = air ? Math.max(0, p[1] - COM - course.H(p[0], p[2])) : 0, ground = st.mode === 'ground';
+    // (round 15) Off the lip the snow under the rider drops away at once and the air's own moves (looking down, leaning to the landing, the crane) all
+    // set off in the takeoff frame: with auto zoom off they come in over the first 0.4 s of the flight instead, so the pop is watched by a steady lens.
+    var airIn = air && !SET.zoom ? M.smooth(0, 0.4, air.t) : 1;
+    var alt = air ? Math.max(0, p[1] - COM - course.H(p[0], p[2])) * airIn : 0, ground = st.mode === 'ground';
     // big airs: swing out to the side away from the spin so the rotation and its axis read, then come back in for the landing
     var prog = air ? air.t / Math.max(0.3, air.t + air.tLeft) : 0, side = air ? (air.S < 0 || (air.S === 0 && air.axis[1] < 0) ? -1 : 1) : 0;
     // round 14: how much of the trick framing is on (0 the riding view .. 1): all of it through an air of 0.8 s or more until its last fifth, and
@@ -33807,28 +34066,47 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     var ap = h && h.approach && h.approach.lip && st.mode === 'ground' ? h.approach : null, apT = ap ? ap.tLip : 9;
     var read = crash ? 0 : air ? (air.hop || air.pipe ? 0 : M.smooth(0.55, 0.8, air.T) * (1 - 0.3 * M.smooth(0.8, 1, prog))) : ap ? 0.6 * M.smooth(0.55, 0.8, ap.T) * clamp((1.2 - apT) / 0.8, 0, 1) : 0;
     if (!SET.zoom) read = 0; // Settings > Camera auto zoom, off: the riding view all the way through the air
-    var orbA = air ? (portrait ? CAMF.orbP : CAMF.orbL) * M.smooth(0.6, 1.3, air.T) * (air.hop || air.pipe ? 0 : 1) : 0;
+    // (round 15) with auto zoom off the swing is round 13's (at most 19 degrees, 12 in portrait, at round 13's pace): the wide, quick swing belongs to the trick framing
+    var zOn = !!SET.zoom, orbA = air && !air.hop && !air.pipe ? (zOn ? (portrait ? CAMF.orbP : CAMF.orbL) * M.smooth(0.6, 1.3, air.T) : Math.min(portrait ? CAMF.orbP : 1, 0.34 * big)) : 0;
     var orbitT = orbA > 0 ? orbA * Math.sin(Math.PI * clamp(prog, 0, 1)) * side : (st.mode === 'rail' ? 0.22 * (p[0] > 0 ? -1 : 1) : crash ? 0.9 * (cam.crashSide || 1) : 0); // a fall is watched from the side
     if (!crash) cam.crashSide = p[0] > 0 ? -1 : 1;
     var nearLip = h && h.approach && h.approach.lip && h.approach.jumpId ? clamp((2.6 - h.approach.tLip) / 1.2, 0, 1) : 0, slow = crash ? 0 : 1 - M.smooth(3, 8, v.speed);
+    if (air && !air.hop && !air.pipe && air.from && air.from.jumpId) nearLip = 1; // (round 15) the half meter the lens gains coming up to a lip is kept through the air off it and let go after the landing (it used to drop out on the takeoff frame: a dip just as the crane began to lift)
     // On a heli face (a 45 to 55 degree wall) the view comes in closer, so the snow behind the rider is not far above them, and sits lower than on the
     // open mountain, so the far side of the valley stays in the frame: that is what shows how steep it is. (The heli workstream's own tuning.)
     var wall = open && !!course.toRange;
     var distT = ((crash ? (portrait ? 6.6 : 4.8) : (portrait ? 7.6 : 5.7) + Math.min(1.0, 0.12 * alt) + clamp((v.speed - 12) * 0.08, 0, 0.8) - 0.7 * slow) + (open ? 0.4 : 0)) * (open ? 1 - 0.22 * M.smooth(0.6, 0.95, sl) : 1);
     var hgtT = (crash ? (portrait ? 2.6 : 2.0) : (portrait ? 3.0 : 2.4) + nearLip * 0.5 - 0.3 * slow) + (open && !crash ? (wall ? 0.3 + 2.2 * Math.min(0.75, sl) : 0.5 + 3.4 * Math.min(0.75, sl)) * (1 - 0.6 * read) : 0); // more height on steeps: the slope ahead stays in sight
     distT += ((portrait ? CAMF.distAirP : CAMF.distAirL) * (open ? 0.72 : 1) * (air && (air.flipOn || air.nDone > 0) ? 1.3 : 1) - distT) * read; hgtT += ((portrait ? CAMF.hgtAirP : CAMF.hgtAirL) - hgtT) * read; // (a flip sweeps the whole length of the body and the skis through the frame: a little further back)
-    var aheadT = crash ? 0 : air ? 3 - (portrait ? 2.4 : 1.2) * read : wall ? 9 + Math.min(10, v.speed * 0.4) : open ? 7 + Math.min(7, v.speed * 0.3) : 5;
+    var aheadT = crash ? 0 : air ? 5 - 2 * airIn - (portrait ? 2.4 : 1.2) * read : wall ? 9 + Math.min(10, v.speed * 0.4) : open ? 7 + Math.min(7, v.speed * 0.3) : 5;
     var leadT = open && ground && h ? clamp(h.latG * 5, -4.5, 4.5) : 0; // look into the turn
     // the point the view hangs on is the body's center, on the snow and in the air alike, so a landing does not move it
     // (getting up after a fall, the body rises from the snow as the rig draws it, so the view does not lurch up at the first frame of the get-up)
     var onSnow = ground || st.mode === 'rail', ch = COM * (1 - 0.72 * clamp(st.getup || 0, 0, 1)), bx = onSnow ? p[0] + st.up[0] * ch : p[0], cy = onSnow ? p[1] + st.up[1] * ch : p[1], bz = onSnow ? p[2] + st.up[2] * ch : p[2];
+    // (round 15) That point is read two ways (the feet plus the body's height along the snow's normal on the snow and on a rail, the body's center in the
+    // air and in a fall), and the two do not meet exactly where one hands over to the other: the body is not standing square to the snow, and the sim's
+    // takeoff step does not move the rider (one step of 1 / 120 s: half a frame's travel at 60 fps, 0.13 m at 16 m/s). A landing, a rail's kink and an
+    // impact change its speed in one step as well. The lens took all of that in the same frame (up to 0.3 m at every takeoff and landing: a lens
+    // acceleration of 300 to 950 m/s2, where riding and flying stay under 40). Now whatever the point does in one frame beyond what CAMF.carryG could
+    // do to a body is taken up as an offset and eased out over about half a second, so the lens carries straight on. (The speed the point is judged
+    // against follows the point's own at no more than CAMF.carryG as well: a step that was only late leaves it alone, a real change of speed turns it.)
+    var fresh = !cam.init || cam.kind !== 'chase';
+    if (fresh || !cam.hP) { cam.hP = [bx, cy, bz]; cam.hV = [st.vel[0], st.vel[1], st.vel[2]]; sprSet(cam, 'ox', 0); sprSet(cam, 'oy', 0); sprSet(cam, 'oz', 0); }
+    else if (dt > 1e-4) {
+      var hx = cam.hP[0] + cam.hV[0] * dt - bx, hy = cam.hP[1] + cam.hV[1] * dt - cy, hz = cam.hP[2] + cam.hV[2] * dt - bz, he = Math.sqrt(hx * hx + hy * hy + hz * hz), hLim = CAMF.carryG * dt * dt;
+      if (he > hLim && he < 1.5) { var hk = 1 - hLim / he; cam.ox += hx * hk; cam.oy += hy * hk; cam.oz += hz * hk; }
+      var ux = (bx - cam.hP[0]) / dt - cam.hV[0], uy = (cy - cam.hP[1]) / dt - cam.hV[1], uz = (bz - cam.hP[2]) / dt - cam.hV[2], ul = Math.sqrt(ux * ux + uy * uy + uz * uz), uk = ul > CAMF.carryG * dt ? CAMF.carryG * dt / ul : 1;
+      cam.hV[0] += ux * uk; cam.hV[1] += uy * uk; cam.hV[2] += uz * uk; cam.hP[0] = bx; cam.hP[1] = cy; cam.hP[2] = bz;
+    }
+    spr(cam, 'ox', 0, CAMF.carry, dt); spr(cam, 'oy', 0, CAMF.carry, dt); spr(cam, 'oz', 0, CAMF.carry, dt);
+    bx += cam.ox; cy += cam.oy; bz += cam.oz;
     if (!cam.init || cam.kind !== 'chase') {
       cam.kind = 'chase'; sprSet(cam, 'dx', tx); sprSet(cam, 'dz', tz); sprSet(cam, 'orb', orbitT); sprSet(cam, 'dist', distT); sprSet(cam, 'hgt', hgtT); sprSet(cam, 'ahead', aheadT); sprSet(cam, 'lead', 0);
       sprSet(cam, 'ay', cy); sprSet(cam, 'lift', 0); cam.liftT = 0; sprSet(cam, 'crane', 0); sprSet(cam, 'dip', 0); sprSet(cam, 'roll', 0); sprSet(cam, 'zoom', 0); sprSet(cam, 'fsp', fovSpeed(v.speed)); sprSet(cam, 'ldy', 0); sprSet(cam, 'lb', 0); cam.init = 0;
     }
     spr(cam, 'dx', tx, crash ? 1.6 : 3.2, dt); spr(cam, 'dz', tz, crash ? 1.6 : 3.2, dt);
     var dl = Math.sqrt(cam.dx * cam.dx + cam.dz * cam.dz) || 1, dx = cam.dx / dl, dz = cam.dz / dl;
-    spr(cam, 'orb', orbitT, crash ? 2.6 : air ? 4.5 : 2.4, dt); spr(cam, 'dist', distT, air ? (open ? 4.5 : 6) : 3.5, dt); spr(cam, 'hgt', hgtT, air ? (open ? 4.5 : 6) : 3.5, dt); spr(cam, 'ahead', aheadT, 3, dt); spr(cam, 'lead', leadT, 2.6, dt);
+    spr(cam, 'orb', orbitT, crash ? 2.6 : air && zOn ? 4.5 : 2.4, dt); spr(cam, 'dist', distT, air && zOn ? (open ? 4.5 : 6) : 3.5, dt); spr(cam, 'hgt', hgtT, air && zOn ? (open ? 4.5 : 6) : 3.5, dt); spr(cam, 'ahead', aheadT, 3, dt); spr(cam, 'lead', leadT, 2.6, dt); // (round 15: the quicker springs are the trick framing's; off, the air keeps the riding pace)
     spr(cam, 'ay', cy, 16, dt); if (Math.abs(cam.ay - cy) > 1.6) { cam.ay = cy + (cam.ay > cy ? 1.6 : -1.6); cam.ayV *= 0.5; }
     var co = Math.cos(cam.orb), so = Math.sin(cam.orb), ox = dx * co - dz * so, oz = dx * so + dz * co;
     var wantX = bx - ox * cam.dist, wantZ = bz - oz * cam.dist, wantY = cam.ay + cam.hgt, need = 0;
@@ -33843,7 +34121,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     if (air && big > 0 && air.landPos) { // crane up until the landing is in sight over the deck and the knuckle
       var L = air.landPos, nd = wantY, ci;
       for (ci = 1; ci <= 7; ci++) { var ct = ci / 8.5, hx = wantX + (L[0] - wantX) * ct, hz = wantZ + (L[2] - wantZ) * ct, hy = course.H(hx, hz) + 0.6; nd = Math.max(nd, (hy - L[1] * ct) / (1 - ct)); }
-      need = Math.min(nd, cy + (portrait ? 6 : 5)) - wantY;
+      need = (Math.min(nd, cy + (portrait ? 6 : 5)) - wantY) * airIn;
       // (round 14: only once the touchdown matters, from the middle of the flight, and never higher over the rider than about 24 degrees at the apex, 33 late)
       if (SET.zoom && (read > 0 || air.T >= 0.8)) need = Math.min(need * M.smooth(0.38, 0.6, prog), Math.max(0, cam.dist * Math.tan((24 + 9 * M.smooth(0.5, 0.75, prog)) * M.DEG) - cam.hgt));
     }
@@ -33861,16 +34139,21 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     // (on a heli face and other steep terrain it looks down less, 0.55 of the drop as the heli's own view does, so the sky, the far ranges and the
     // haze come into the frame)
     if (open && ground) ldyT = (course.H(ax, az) + 0.9 - cy) * (0.75 - 0.2 * M.smooth(0.6, 0.85, sl));
-    spr(cam, 'ldy', ldyT, 5, dt); spr(cam, 'lb', air && air.landPos && big > 0 ? Math.max(0.22 * big * (1 - read), read * (open ? 0.44 + 0.3 * M.smooth(0.25, 0.6, prog) : (portrait ? 0.2 + 0.5 * M.smooth(0.4, 0.75, prog) : 0.1 + 0.48 * M.smooth(0.4, 0.75, prog)))) : 0, open ? 7 : 4, dt); // (in portrait the thumbs' buttons reach the middle of the frame: the touchdown is kept above them)
+    spr(cam, 'ldy', ldyT, 5, dt); spr(cam, 'lb', air && air.landPos && big > 0 ? airIn * Math.max(0.22 * big * (1 - read), read * (open ? 0.44 + 0.3 * M.smooth(0.25, 0.6, prog) : (portrait ? 0.2 + 0.5 * M.smooth(0.4, 0.75, prog) : 0.1 + 0.48 * M.smooth(0.4, 0.75, prog)))) : 0, open ? 7 : 4, dt); // (in portrait the thumbs' buttons reach the middle of the frame: the touchdown is kept above them)
     tmpV.set(ax, cam.ay + cam.ldy, az);
     // the predicted landing moves as the air goes on (and jumps when the prediction is refined): the view follows a smoothed copy of it,
     // kept after touchdown while the pull toward it fades, so the view does not let go in one frame
     if (air && air.landPos) {
-      var Lp = air.landPos, kl = 1 - Math.exp(-dt * 7);
-      if (!cam.land || cam.landFresh) { cam.land = [Lp[0], Lp[1], Lp[2]]; cam.landFresh = false; }
-      else { cam.land[0] += (Lp[0] - cam.land[0]) * kl; cam.land[1] += (Lp[1] - cam.land[1]) * kl; cam.land[2] += (Lp[2] - cam.land[2]) * kl; }
+      var Lp = air.landPos, li, la; // (round 15: through a spring, not a lag, so a refined prediction or the next air's landing does not turn the aim's speed in one frame)
+      if (!cam.land || cam.landFresh) { cam.land = [Lp[0], Lp[1], Lp[2]]; cam.landV = [0, 0, 0]; cam.landFresh = false; }
+      else for (li = 0; li < 3; li++) { la = cam.landV[li] + (81 * (Lp[li] - cam.land[li]) - 18 * cam.landV[li]) * dt; cam.landV[li] = la; cam.land[li] += la * dt; }
     } else if (cam.lb < 0.002) cam.landFresh = true;
-    if (cam.land && cam.lb > 0.001) { var lbh = cam.lb * (1 - 0.7 * clamp(cam.zoom, 0, 1)); tmpV.x += (cam.land[0] - tmpV.x) * lbh; tmpV.y += (cam.land[1] - tmpV.y) * cam.lb; tmpV.z += (cam.land[2] - tmpV.z) * lbh; } // (framed for the trick, the aim leans down to the touchdown more than across to it: the rider stays between the thumbs)
+    if (cam.land && cam.lb > 0.001) { var lbw = cam.lb - 0.001, lbh = lbw * (1 - 0.7 * clamp(cam.zoom, 0, 1)); tmpV.x += (cam.land[0] - tmpV.x) * lbh; tmpV.y += (cam.land[1] - tmpV.y) * lbw; tmpV.z += (cam.land[2] - tmpV.z) * lbh; } // (round 15: the pull starts and ends at nothing; it used to cut in and out at a thousandth of the way to a landing 30 to 40 m off, a 4 cm twitch of the aim) // (framed for the trick, the aim leans down to the touchdown more than across to it: the rider stays between the thumbs)
+    // (round 15, auto zoom on, open mountain) The height the view hangs on is eased (cam.ay), and a body falling at 9 to 16 m/s down a steep face
+    // runs 1.1 to 1.7 m ahead of it: lens and aim both stood that far above the rider, who sank to the bottom fifth of the frame, and on a drop of
+    // under a second the touchdown and the skis left the bottom edge before the landing. Framed for the trick, the aim comes down by what the eased
+    // height trails the falling body by, so it stays on the rider and the snow they are about to meet. (Continuous: both heights and the zoom are.)
+    if (zOn && open && cam.zoom > 0 && cam.ay > cy) tmpV.y -= (cam.ay - cy) * clamp(cam.zoom, 0, 1);
     // (framed for the trick, the rider never rides up out of the top of the frame while the aim leans down to a touchdown far below: the body's
     // center is kept within about a seventh of the field of view above the middle of the frame)
     if (cam.zoom > 0.02 && air) {
@@ -34307,7 +34590,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       skier.update(v.pose, dt);
       v = sim.view(skier.pivotY); placeSkier(v); record(v, st.mode);
       handleEvents();
-      var h = sim.hud();
+      var h = sim.hud(); PACE.lip = h.approach && h.approach.lip ? h.approach.tLip : 9;
       // effects
       var com = st.mode === 'ground' || st.mode === 'rail' ? [st.pos[0] + st.up[0] * COM, st.pos[1] + st.up[1] * COM, st.pos[2] + st.up[2] * COM] : st.pos;
       var f3 = M.qRot(st.q, [0, 0, -1]);
@@ -34366,37 +34649,87 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   // back up; Low Power Mode (30 fps cap) set it off the same way. Now: draw at most 60 frames a second; a steady 30 fps cap is recognized and left
   // alone; resolution moves in 0.25 steps; the shadows go before the resolution falls below 1.5x; and when frames run fast for a while it climbs
   // back (with a hold-off so it cannot see-saw). The detail level is only lowered, never rebuilt upward mid-ride.
-  var PACE = { iv: 16.7, ivVar: 0, work: 6, slowT: 0, fastT: 0, upAt: -1e9, holdTo: 0, dprMax: 2, txt: 0 };
+  // Round 15 (camera), for the newest large iPhone (440 x 956 at 3x, a 120 Hz screen), where the owner still sees some stutter:
+  // (1) On a 120 Hz screen a late frame comes 8 ms late, not 17: a frame that takes 17 to 24 ms gave a mix of 16.7 and 25 ms frames, an average of
+  //     about 21 ms, and the old test (average over 24 ms) never fired: judder with nothing done about it. Late frames are now counted as well
+  //     (PACE.late: the share of frames over 21 ms), and more than a quarter of them late for 2 s steps down.
+  // (2) No hunting: a step up that has to be taken back within 20 s is remembered (PACE.ceil, PACE.noShadow) and not tried again; what the phone
+  //     settled on is kept for a week (parklaps.pace), so the next launch starts there instead of stuttering its way down again.
+  // (3) A change of resolution resizes the drawing buffer and a change of shadows recompiles every material: either is a hitch of its own. It now
+  //     waits for a calm moment (paceCalm: on the snow for a second or more, no lip within 2 s; or a menu), never an air or a landing. The rebuild
+  //     to low detail waits for the start of the next run.
+  // (4) A screen held at a steady 30 fps looks the same whether Low Power Mode caps it or the GPU cannot do better: one step down is tried once
+  //     (PACE.probe); if nothing changes it was a cap and the step is given back, for good.
+  var PACE = { iv: 16.7, ivVar: 0, work: 6, late: 0, slowT: 0, fastT: 0, upAt: -1e9, upWas: null, ceil: 2, noShadow: false, wantLow: false, calmT: 0, lip: 9, probe: 0, probeT: 0, capSure: false, heldT: 0, dprMax: 2, txt: 0, log: [] };
+  function paceLog(what) { PACE.log.push({ t: Math.round(performance.now()), what: what, dpr: dpr, shadows: renderer.shadowMap.enabled, mode: started && sim ? sim.state.mode : 'menu', calm: +PACE.calmT.toFixed(2) }); if (PACE.log.length > 40) PACE.log.shift(); PACE.heldT = 0; }
+  function paceLoad() { // what this phone settled on last time (same screen, within a week)
+    var m = loadJSON('parklaps.pace', null), w = Math.round(Math.max(window.innerWidth, window.innerHeight) * (window.devicePixelRatio || 1));
+    if (!m || m.w !== w || !(Date.now() - m.t < 7 * 864e5) || SET.quality !== 'auto') return;
+    if (m.c >= 1 && m.c <= 2) PACE.ceil = m.c; PACE.noShadow = !!m.n;
+    if (m.d >= 1 && m.d <= 2) dpr = Math.min(dpr, m.d, PACE.ceil); if (m.n || m.s === 0) shadowsOn = false;
+  }
+  function paceSave() { store('parklaps.pace', JSON.stringify({ d: dpr, s: renderer.shadowMap.enabled ? 1 : 0, c: PACE.ceil, n: PACE.noShadow ? 1 : 0, w: Math.round(Math.max(window.innerWidth, window.innerHeight) * (window.devicePixelRatio || 1)), t: Date.now() })); }
+  function paceCalm(dt) { // may a change land now? Never in the air, on a rail, in a fall, within a second of a landing or 2 s of a lip
+    if (!started || sheetNow !== null || ride.on) { PACE.calmT = 9; return true; }
+    var st = sim.state; PACE.calmT = st.mode === 'ground' ? PACE.calmT + dt : 0;
+    return st.run === 'done' || (PACE.calmT >= 1 && PACE.lip > 2);
+  }
   function paceDown() {
     if (dpr > 1.5) dpr = Math.max(1.5, dpr - 0.25);
-    else if (renderer.shadowMap.enabled) { shadowsOn = false; setShadows(false); return true; }
+    else if (renderer.shadowMap.enabled) { shadowsOn = false; setShadows(false); return 'shadows off'; }
     else if (dpr > 1.25) dpr = 1.25;
-    else if (quality === 'high') { quality = 'low'; buildWorld(); lastT = performance.now(); return true; }
-    else if (dpr > 1) dpr = 1;
-    else return false;
-    renderer.setPixelRatio(dpr); resize(); return true;
+    else if (dpr > 1) { dpr = 1; if (quality === 'high') PACE.wantLow = true; } // (the rebuild to low detail waits for the next run: paceRun)
+    else { if (quality === 'high') PACE.wantLow = true; return ''; }
+    renderer.setPixelRatio(dpr); resize(); return 'resolution down';
   }
   function paceUp() {
-    if (quality === 'high' && dpr >= 1.5 && !renderer.shadowMap.enabled) { shadowsOn = true; setShadows(true); return true; }
-    if (dpr < PACE.dprMax) { dpr = Math.min(PACE.dprMax, dpr + 0.25); if (quality === 'low' && dpr > 1.5) { dpr = 1.5; return false; } renderer.setPixelRatio(dpr); resize(); return true; }
-    return false;
+    if (quality === 'high' && dpr >= 1.5 && !renderer.shadowMap.enabled && !PACE.noShadow) { shadowsOn = true; setShadows(true); return 'shadows on'; }
+    var top = Math.min(PACE.dprMax, PACE.ceil, quality === 'low' ? 1.5 : 2);
+    if (dpr < top) { dpr = Math.min(top, dpr + 0.25); renderer.setPixelRatio(dpr); resize(); return 'resolution up'; }
+    return '';
+  }
+  function paceRun() { // the start of a run: the one place the world may be rebuilt at low detail
+    if (PACE.wantLow && quality === 'high' && SET.quality === 'auto' && !heli) { quality = 'low'; shadowsOn = false; buildWorld(); paceLog('low detail'); PACE.iv = 17; PACE.ivVar = 0; PACE.late = 0; }
+    PACE.wantLow = false; PACE.slowT = PACE.fastT = 0; lastT = performance.now();
   }
   function pace(now, iv, work, dt) {
-    var P = PACE, d = iv - P.iv; P.iv += d * 0.05; P.ivVar += (d * d - P.ivVar) * 0.05; P.work += (work - P.work) * 0.05; frameMs = P.iv;
-    if ((P.txt -= dt) <= 0) { P.txt = 1; var el = $('perfNow'); if (el) el.textContent = Math.round(1000 / P.iv) + ' fps  ·  ' + dpr.toFixed(2) + 'x  ·  ' + (quality === 'high' ? 'High' : 'Low') + (renderer.shadowMap.enabled ? ', shadows' : '') + (P.capped ? '  ·  30 fps cap (Low Power Mode?)' : ''); }
+    var P = PACE, d = iv - P.iv, did = ''; P.iv += d * 0.05; P.ivVar += (d * d - P.ivVar) * 0.05; P.work += (work - P.work) * 0.05; P.late += ((iv > 21 ? 1 : 0) - P.late) * 0.05; frameMs = P.iv;
+    if ((P.txt -= dt) <= 0) { P.txt = 1; var el = $('perfNow'); if (el) el.textContent = Math.round(1000 / P.iv) + ' fps  ·  ' + dpr.toFixed(2) + 'x  ·  ' + (quality === 'high' ? 'High' : 'Low') + (renderer.shadowMap.enabled ? ', shadows' : '') + (P.capped ? '  ·  30 fps cap (Low Power Mode?)' : P.late > 0.05 ? '  ·  ' + Math.round(P.late * 100) + '% late' : ''); }
     if (paused || heli || SET.quality !== 'auto') { P.slowT = P.fastT = 0; return; }
-    P.capped = P.iv > 30 && P.iv < 36 && Math.sqrt(P.ivVar) < 3.5 && P.work < 14; // the screen is held at 30 fps; drawing less would not help
-    if (P.iv > 24 && !P.capped) { P.slowT += dt; P.fastT = 0; }
-    else if (P.iv < 18.5) { P.fastT += dt; P.slowT = Math.max(0, P.slowT - dt); }
+    var calm = paceCalm(dt);
+    P.capped = P.iv > 30 && P.iv < 36 && Math.sqrt(P.ivVar) < 3.5 && P.work < 14; // the screen is held at 30 fps
+    if (!P.capped && P.iv < 28) P.capSure = false;
+    if (P.probe) { // one step down was tried under a steady 30 fps: did it help?
+      P.probeT += dt;
+      if (P.iv < 26) { P.probe = 0; }                                             // it did: the GPU was the limit, carry on from here
+      else if (P.probeT > 3 && calm) { P.probe = 0; P.capSure = true; did = paceUp(); if (did) paceLog('cap: ' + did); P.iv = 33.3; P.ivVar = 0; } // it did not: a cap. Give the step back.
+      return;
+    }
+    var slow = (P.iv > 24 || P.late > 0.25) && !P.capped, fast = P.iv < 18.5 && P.late < 0.03;
+    if (P.capped && !P.capSure) { P.slowT = Math.min(5, P.slowT + dt * 0.5); P.fastT = 0; } // (4 s of it before the one probe)
+    else if (slow) { P.slowT = Math.min(4, P.slowT + dt); P.fastT = 0; }
+    else if (fast) { P.fastT = Math.min(8, P.fastT + dt); P.slowT = Math.max(0, P.slowT - dt); }
     else { P.slowT = Math.max(0, P.slowT - dt); P.fastT = 0; }
-    if (P.slowT > 2) { P.slowT = 0; if (now - P.upAt < 8000) P.holdTo = now + 90000; if (paceDown()) { P.iv = 17; P.ivVar = 0; } }
-    else if (P.fastT > 6 && now > P.holdTo) { P.fastT = 0; if (paceUp()) P.upAt = now; }
+    if (P.slowT > 2 && calm) {
+      P.slowT = 0;
+      if (now - P.upAt < 20000 && P.upWas) { if (P.upWas.shadows) P.noShadow = true; else P.ceil = P.upWas.dpr; } // the step up did not hold: this is the phone's level
+      P.upWas = null; did = paceDown();
+      if (did) { paceLog((P.capped ? 'probe: ' : '') + did); if (P.capped) { P.probe = 1; P.probeT = 0; } else { P.iv = 17; P.ivVar = 0; P.late = 0; } paceSave(); }
+    } else if (P.fastT > 6 && calm) {
+      P.fastT = 0; var was = { dpr: dpr, shadows: false }; did = paceUp();
+      if (did) { was.shadows = did === 'shadows on'; P.upWas = was; P.upAt = now; paceLog(did); }
+    }
+    if (!did && (P.heldT += dt) > 30 && P.heldT - dt <= 30) paceSave(); // a level that has held for half a minute of riding is this phone's
   }
   function loop(now) {
     requestAnimationFrame(loop);
     var raw = now - lastT;
     if (raw >= 0 && raw < 12.5) return; // a 90 to 120 Hz screen: draw every other refresh (an even 60 fps, two sim steps a frame)
-    var dt = Math.min(0.05, Math.max(0.001, raw / 1000)); lastT = now;
+    // (round 15) Safari gives its frame times in whole milliseconds: an even 60 fps arrives as 16, 17, 17 ms. Taken as it came, the game moved 16 or 17 ms
+    // for frames that are shown 16.7 ms apart (a 4% wobble in everything that moves) and the sim's 1 / 120 s steps fell 1, 2 or 3 to a frame. A frame
+    // time within 1.3 ms of a whole number of 120ths of a second (every 60 and 120 Hz screen) is taken as that number.
+    var tick = 1000 / 120, whole = Math.round(raw / tick) * tick, dtMs = raw > 12 && raw < 60 && Math.abs(raw - whole) < 1.3 ? whole : raw;
+    var dt = Math.min(0.05, Math.max(0.001, dtMs / 1000)); lastT = now;
     if (window.__park && window.__park.manual) return;
     var t0 = performance.now(); frame(dt, false); pace(now, raw > 0 && raw < 200 ? raw : 16.7, performance.now() - t0, dt);
   }
