@@ -334,6 +334,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       <div class="setrow"><span class="lbl">Sound</span><div class="seg" data-set="sound"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow" id="rowHaptics"><span class="lbl">Vibration</span><div class="seg" data-set="haptics"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Coaching hints</span><div class="seg" data-set="hints"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+      <div class="setrow"><span class="lbl">Camera auto zoom</span><div class="seg" data-set="zoom"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Graphics</span><div class="seg" data-set="quality"><button data-v="auto">Auto</button><button data-v="high">High</button><button data-v="low">Low</button></div></div>
       <div class="setrow"><span class="lbl">Running at</span><span class="perfnow" id="perfNow">-</span></div>
       <div class="setrow"><span class="lbl">Buttons under the</span><div class="seg" data-set="lefty"><button data-v="0">Right thumb</button><button data-v="1">Left thumb</button></div></div>
@@ -32693,12 +32694,12 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
   function num(n) { return Math.round(n).toLocaleString('en-US'); }
 
   // ------------------------------------------------------------------ settings (one place, kept by the page)
-  var SET = { tod: 'live', sound: '1', haptics: '1', hints: '0', quality: 'auto', lefty: '0', btn: 'm' };
-  var SET_OK = { tod: ['live', 'dawn', 'midday', 'golden', 'night'], sound: ['1', '0'], haptics: ['1', '0'], hints: ['1', '0'], quality: ['auto', 'high', 'low'], lefty: ['0', '1'], btn: ['s', 'm', 'l'] };
+  var SET = { tod: 'live', sound: '1', haptics: '1', hints: '0', quality: 'auto', lefty: '0', btn: 'm', zoom: '0' }; // zoom: the camera's auto zoom (trick framing in the air, wider lens with speed), off unless the player turns it on
+  var SET_OK = { tod: ['live', 'dawn', 'midday', 'golden', 'night'], sound: ['1', '0'], haptics: ['1', '0'], hints: ['1', '0'], quality: ['auto', 'high', 'low'], lefty: ['0', '1'], btn: ['s', 'm', 'l'], zoom: ['1', '0'] };
   var TOD = { dawn: 6.6, midday: 12.5, golden: 17.7, night: 23 }, BTN = { s: 0.86, m: 1, l: 1.14 };
   function loadSettings() {
     for (var k in SET_OK) { var v = store('parklaps.' + k); if (v !== null && SET_OK[k].indexOf(v) >= 0) SET[k] = v; }
-    SET.sound = SET.sound === '1'; SET.haptics = SET.haptics === '1'; SET.hints = SET.hints === '1'; SET.lefty = SET.lefty === '1';
+    SET.sound = SET.sound === '1'; SET.haptics = SET.haptics === '1'; SET.hints = SET.hints === '1'; SET.lefty = SET.lefty === '1'; SET.zoom = SET.zoom === '1';
   }
   function setVal(k) { var v = SET[k]; return v === true ? '1' : v === false ? '0' : v; }
   function applySettings(changed) {
@@ -33805,6 +33806,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     // part of it already on the way up a takeoff that leads to one
     var ap = h && h.approach && h.approach.lip && st.mode === 'ground' ? h.approach : null, apT = ap ? ap.tLip : 9;
     var read = crash ? 0 : air ? (air.hop || air.pipe ? 0 : M.smooth(0.55, 0.8, air.T) * (1 - 0.3 * M.smooth(0.8, 1, prog))) : ap ? 0.6 * M.smooth(0.55, 0.8, ap.T) * clamp((1.2 - apT) / 0.8, 0, 1) : 0;
+    if (!SET.zoom) read = 0; // Settings > Camera auto zoom, off: the riding view all the way through the air
     var orbA = air ? (portrait ? CAMF.orbP : CAMF.orbL) * M.smooth(0.6, 1.3, air.T) * (air.hop || air.pipe ? 0 : 1) : 0;
     var orbitT = orbA > 0 ? orbA * Math.sin(Math.PI * clamp(prog, 0, 1)) * side : (st.mode === 'rail' ? 0.22 * (p[0] > 0 ? -1 : 1) : crash ? 0.9 * (cam.crashSide || 1) : 0); // a fall is watched from the side
     if (!crash) cam.crashSide = p[0] > 0 ? -1 : 1;
@@ -33843,7 +33845,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
       for (ci = 1; ci <= 7; ci++) { var ct = ci / 8.5, hx = wantX + (L[0] - wantX) * ct, hz = wantZ + (L[2] - wantZ) * ct, hy = course.H(hx, hz) + 0.6; nd = Math.max(nd, (hy - L[1] * ct) / (1 - ct)); }
       need = Math.min(nd, cy + (portrait ? 6 : 5)) - wantY;
       // (round 14: only once the touchdown matters, from the middle of the flight, and never higher over the rider than about 24 degrees at the apex, 33 late)
-      if (read > 0 || air.T >= 0.8) need = Math.min(need * M.smooth(0.38, 0.6, prog), Math.max(0, cam.dist * Math.tan((24 + 9 * M.smooth(0.5, 0.75, prog)) * M.DEG) - cam.hgt));
+      if (SET.zoom && (read > 0 || air.T >= 0.8)) need = Math.min(need * M.smooth(0.38, 0.6, prog), Math.max(0, cam.dist * Math.tan((24 + 9 * M.smooth(0.5, 0.75, prog)) * M.DEG) - cam.hgt));
     }
     if (!cam.init) { sprSet(cam, 'lift', Math.max(0, gap)); cam.liftT = cam.lift; cam.init = true; }
     // what the lift aims for rises smoothly (it is seen coming early enough) and drops at once; the lift follows it, up briskly, down slowly
@@ -33880,7 +33882,7 @@ body.heli #hud, body.heli #touch { display: none !important; } body:not(.playing
     spr(cam, 'dip', 0, 7, dt); tmpV.y -= cam.dip;
     cam.look.copy(tmpV);
     // the field of view: a little wider with speed (slowly, at most 8 degrees), tighter for the trick framing
-    spr(cam, 'zoom', read, air ? 5 : 2.5, dt); spr(cam, 'fsp', crash ? 0 : fovSpeed(v.speed), 1.4, dt);
+    spr(cam, 'zoom', read, air ? 5 : 2.5, dt); spr(cam, 'fsp', crash || !SET.zoom ? 0 : fovSpeed(v.speed), 1.4, dt);
     var fovG = (portrait ? CAMF.fovP : CAMF.fovL) + (open ? 2 : 0) + clamp(cam.fsp, 0, CAMF.fovSpeed), zm = clamp(cam.zoom, 0, 1); setFov(fovG + ((portrait ? CAMF.fovAirP : CAMF.fovAirL) + (open ? 2 : 0) - fovG) * zm);
     camera.position.copy(cam.pos); camera.up.set(0, 1, 0); camera.lookAt(cam.look);
     spr(cam, 'roll', ground && h ? clamp(h.latG * 0.05, -0.05, 0.05) : 0, 3, dt); // bank with the carve
