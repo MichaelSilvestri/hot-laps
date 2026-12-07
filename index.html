@@ -5278,6 +5278,13 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   // went big (full points, a "Sent it" credit, a deep compression and a strong ride-away); it is a fall only past EFH_MAX, which nobody rides out.
   // With a real error (tilted, sideways, a held grab, the knuckle, the deck, the flat) impact costs what it always did: sketchy past EFH_HEAVY, a fall past EFH_CRASH.
   var EFH_MAX = 4.8;
+  // round 17: see crashEfh. EFH_CRASH_K: the module value of EFH_CRASH (the local ones are scaled by the snow). LATE_CRASH: a grab still held at the snow
+  // is a fall past this share of the tilt and yaw that fell anyway (it was 24 and 30 degrees, against 42 and 52). PARK_AIR_CELL: a trick off a roller, a
+  // bump or the flat in a park pays once for each stretch this long (m). RAIL_TILT_OK: tilted more than this (from a flip or an off-axis spin) a rail is
+  // still caught, sketchy, up to TILT_CRASH (before, anything past 32 degrees went through it and fell).
+  // PARK_AIR_T: the least air (s) such a trick needs (a full pop on the flat is about 0.43 s: those still score nothing).
+  // ERR_EASE: past clean tilt, the impact limit falls from EFH_MAX to EFH_CRASH over this many degrees (it was a step).
+  var ERR_EASE = 4 * DEG, EFH_CRASH_K = EFH_CRASH, LATE_CRASH = 0.85, PARK_AIR_CELL = 30, PARK_AIR_T = 0.6, RAIL_TILT_OK = 32 * DEG;
   var BAL_GROW = 0.9, BAL_NOISE = 0.45, BAL_CTRL = 2.6, BAL_AUTO = 1.3; // rail balance: how fast a lean grows, how much the rail chatters, stick authority, and the rider's own reflexes when the stick is left alone
   var BRAKE_W = 10, BRAKE_W_OFF = 7, SLASH_W = 13, SLASH_W_OFF = 7; // round 16, the drawn Brake: how quickly the skis come across and go back (rad/s, critically damped)
   var HOP_SINK = 0.15; var MUTE_W = 20, MUTE_OFF = 0.5, MUTE_HOLD = 0.15; // round 16, the mute poke and pull: how quickly they come on (rad/s, a critically damped move: 90% in about 0.2 s), how long before the snow they are let go, how long one has to be held to be named
@@ -5899,6 +5906,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         if (!aimQ.len) { var mQ = aimQ.x - st.pos[0] - st.vel[0] * tQ; if (Math.abs(mQ) > 0.06) st.vel[0] += clamp(mQ / tQ, -1.2, 1.2); }
         a.bonkAim = aimQ; pr = predictFlight(st.pos, st.vel);
       }
+      if (j && pr.rail && pr.s > j.sLip + (j.drop ? 0.3 : 1.5)) { a.from.kickId = j.id; a.from.kickLip = j.sLip; } // (round 17: off a kicker toward a rail: if the rail is missed the landing is still this kicker's)
       if (j && !(pr.s > j.sLip + (j.drop ? 0.3 : 1.5) && !pr.rail)) j = null; // a hop that comes down before the lip is not a kicker hit (a drop only has to be gone off)
       if (j) { a.from.jumpId = j.id; a.from.lipS = j.sLip; }
       a.perfect = kind === 'pop' && !!j && j.sLip - s >= -0.2 && j.sLip - s <= Math.max(0.7, 0.075 * sp) && st.crouch > 0.8;
@@ -6705,8 +6713,14 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
           bqOn = bqRem !== null && Math.abs(bqRem) < 200 * DEG;
       if (bqOn) { var relB = M.wrapPi(rel + bqRem), eFB = Math.abs(relB); if (Math.min(eFB, PI - eFB) > 20 * DEG) bqOn = false; else { eF = eFB; eS = PI - eF; landSw = eS < eF; eh = Math.min(eF, eS); } } // (only when that line-up is the snow's: not one meant for a rail the air then missed)
       // only kicker hits and rail or box lines are tricks: flat-ground hops, bumps and bounces score nothing
+      // (round 17: a kicker hit whose takeoff read as landing on a rail, that came down on the snow after all, is still that kicker's hit: it scored nothing)
+      if (!a.from.jumpId && a.from.kickId && !a.railRec) { a.from.jumpId = a.from.kickId; a.from.lipS = a.from.kickLip; }
       var J = jumpById(a.from.jumpId), short = '', ach = achieved(a);
       var trivial = !a.railRec && (!J || (ach.n === 0 && !a.flipOn && Math.abs(a.Psi) < 0.6 && a.grabs.length === 0 && a.t < 0.6));
+      // (round 17) in a park, a real trick off a roller, a bump, a knuckle or the flat (a spin, a flip or a held grab with some air) scores as any air does,
+      // once for each stretch of the course (see key below). Before, it scored nothing and nothing was called: the owner's "sometimes doesn't award points"
+      var parkAir = !OPEN && !J && !a.railRec && !a.hop && !a.bonkAim && !a.btQ && a.from.lipS === null && a.t >= PARK_AIR_T && (ach.n > 0 || ach.tw >= 180 || a.grabs.length > 0);
+      if (parkAir) trivial = false;
       // an open mountain: any real air off natural terrain is a hit. It is judged by the snow and the slope it comes down on, nothing else.
       var nat = OPEN && !J && !a.railRec && a.from.x !== undefined && a.t >= 0.3 && OPEN.hit ? OPEN.hit(a.from.x, a.from.s) : null;
       if (nat && !(a.t >= 0.6 || (a.t >= 0.45 && (ach.n > 0 || ach.tw >= 180 || a.grabs.length > 0)) || nat.type === 'roof')) nat = null; // (a gap from roof to roof is a hit however short)
@@ -6731,8 +6745,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       else if (headFirst || tilt > TILT_CRASH) { out = 'crash'; why = a.flipOn ? (a.Phi < PI ? 'Under-rotated the flip' : 'Did not get the flip round') : (tilt > TILT_CRASH && ach.n > 0 ? 'Over-rotated the flip' : 'Landed off axis'); }
       else if (eh > YAW_CRASH && vhz < 6.5 && efh < EFH_HEAVY && tilt < TILT_CRASH * 0.8) { out = 'sketchy'; why = 'Washed out'; a.wash = true; } // slow and sideways: the skis skid out and the skier stays up
       else if (eh > YAW_CRASH) { out = 'crash'; why = Math.abs(a.wS) > 120 * DEG ? 'Still spinning: caught an edge' : 'Landed sideways: caught an edge'; }
-      else if (efh > (wellPut ? EFH_MAX * snL.soft * HND.stable : EFH_CRASH)) { out = 'crash'; why = short ? 'Came up short and cased the ' + short : offSide ? 'Missed the landing to the side' : J && -z > J.sLandEnd ? 'Overshot the landing' : J && deepF > 0.45 && !wellPut ? 'Too much speed: flew past the sweet spot' : 'Landed too flat'; }
-      else if (a.late && (tilt > 24 * DEG || eh > 30 * DEG)) { out = 'crash'; why = 'Held the grab into the landing'; }
+      else if (efh > crashEfh(tilt, eh, a.late, TILT_CLEAN, YAW_CLEAN, YAW_CRASH, J && -z > J.sLandEnd || flatL ? 1 : offSide ? 0.5 : 0, short === 'deck', snL.soft)) { out = 'crash'; why = short ? 'Came up short and cased the ' + short : offSide ? 'Missed the landing to the side' : J && -z > J.sLandEnd ? 'Overshot the landing' : J && deepF > 0.45 && !wellPut ? 'Too much speed: flew past the sweet spot' : 'Landed too flat'; }
+      else if (a.late && (tilt > LATE_CRASH * TILT_CRASH || eh > LATE_CRASH * YAW_CRASH)) { out = 'crash'; why = 'Held the grab into the landing'; }
       else if (tilt > TILT_CLEAN || eh > YAW_CLEAN || (efh > EFH_HEAVY && !wellPut) || a.late || short === 'deck' || offSide) {
         out = 'sketchy';
         why = a.late ? 'Held the grab too long' : short === 'deck' ? 'Came up short onto the deck' : offSide ? 'Landed off the side of the landing' : efh > EFH_HEAVY ? (short ? 'Knuckled it' : flatL ? 'Landed in the flat' : 'Heavy landing') : tilt > TILT_CLEAN ? 'Off axis' : 'Skis not straight';
@@ -6771,7 +6785,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (trivial) { if (out === 'crash') startCrash(why); return; }
       var rec = a.railRec ? scoreRail(a, ach.tw, landSw, out) : scoreAir(a, ach, landSw, out, efh, tilt, eh, short);
       // each kicker, rail and box scores once per run; so does each named natural feature, and each coarse cell of open terrain
-      var key = a.railRec ? 'rail:' + a.railRec.r.id : nat ? 'hit:' + nat.id : 'jump:' + a.from.jumpId;
+      var key = a.railRec ? 'rail:' + a.railRec.r.id : nat ? 'hit:' + nat.id : parkAir ? 'air:' + Math.floor(-z / PARK_AIR_CELL) : 'jump:' + a.from.jumpId;
       if (nat) {
         // a natural hit is named for the place when nothing was thrown, and pays for its size: the fall from the takeoff to the landing
         var dropN = Math.max(0, a.from.y - st.pos[1]), plain = rec.total === 0 && rec.flips === 0 && !rec.grabs.length;
@@ -6784,15 +6798,31 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         // a cliff pays for its size the way a natural drop does (v8: the biggest air on the mountain is worth the most, however soft the snow it lands in)
         if (J.type === 'cliff' && out !== 'crash') { var dropJ = Math.max(0, a.from.y - st.pos[1]), dJ = Math.min(400, 9 * dropJ + 30); rec.drop = dropJ; rec.diff = (rec.diff || 0) + Math.round(dJ); rec.points += Math.round(dJ * (rec.exec || 1) / 5) * 5; }
       }
-      if (OPEN) { // an open mountain is sessioned: the best trick on each feature counts, so a different trick can still add what it is worth above the last best
+      if (out !== 'crash') bankKey(rec, key); // (round 17: a fall banks nothing, so the feature can be tried again and pays in full when it is landed)
+      rec.short = short; rec.s = -z;
+      closeRec(rec, a, out, why, efh, tilt, eh, landSw);
+    }
+    // Each kicker, rail and box pays once a run. An open mountain is sessioned: the best trick on each feature counts, so a different trick adds what it
+    // is worth above the best so far; the same trick again pays nothing. (Round 17: a fall used to be banked as the best, with its name, so landing it
+    // after a crash paid nothing and nothing was called.)
+    function bankKey(rec, key) {
+      if (OPEN) {
         var bk = st.best[key];
         if (!bk) st.best[key] = { pts: rec.points, names: {} };
-        else if (bk.names[rec.name]) { rec.points = 0; rec.repeat = true; }
+        else if (bk.names[rec.name]) { rec.points = 0; rec.repeat = true; } // (the same trick again pays nothing; it is called as a repeat)
         else { var full = rec.points; rec.points = Math.max(0, full - bk.pts); rec.repeat = rec.points === 0; rec.improved = rec.points > 0; bk.pts = Math.max(bk.pts, full); }
         st.best[key].names[rec.name] = 1; st.used[key] = 1;
       } else if (st.used[key]) { rec.points = 0; rec.repeat = true; } else st.used[key] = 1;
-      rec.short = short; rec.s = -z;
-      closeRec(rec, a, out, why, efh, tilt, eh, landSw);
+    }
+    // (round 17) the impact (equivalent fall height, m) a landing is ridden out up to. Put down square on the landing, EFH_MAX (on the knuckle too); tilted
+    // or crooked, EFH_CRASH, eased in over ERR_EASE degrees past clean tilt (1.5 x that for yaw) rather than at one degree; a grab still held, halfway; on the flat (past the end, a flat bench; in the
+    // pipe the deck, the coping, the flat bottom) EFH_CRASH; off the side of a landing (snow whose own slope is in efh already) halfway. Before, one degree past clean dropped it from 4.8 to 3.2 m at once, and anything short of the landing (a square landing on the
+    // knuckle or the deck) had 3.2: a third of the crashes off kickers in a sweep of 2,500 tricks were landings put down square.
+    function crashEfh(tilt, eh, late, tC, yC, yX, hardK, deck, soft) {
+      var hi = EFH_MAX * soft * HND.stable, lo = EFH_CRASH_K * soft * HND.stable;
+      var bad = Math.max(hardK || 0, ramp(tilt, tC, tC + ERR_EASE), ramp(eh, yC, yC + 1.5 * ERR_EASE), late ? 0.5 : 0); // (a real error costs what it always did, a few degrees past clean)
+      var e = lerp(hi, lo, bad);
+      return deck ? Math.min(e, 0.5 * (hi + lo)) : e; // (cased onto the flat top of the deck: halfway)
     }
     function closeRec(rec, a, out, why, efh, tilt, eh, landSw) {
       rec.quality = out; rec.why = why; rec.efh = efh; rec.airtime = a.t; rec.Tpred = a.T; rec.tilt = tilt / DEG; rec.yawErr = eh / DEG; rec.landSw = landSw; rec.height = a.maxH; rec.wind = a.wind;
@@ -7000,8 +7030,22 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (R.swaps) nm += ', ' + (R.swaps === 1 ? 'Switch-up' : R.swaps + ' Switch-ups');
       return nm;
     }
-    function scoreRail(a, twAch, landSw, out) {
-      var R = a.railRec, r = R.r, ex = Math.round(Math.abs(a.Psi) / (PI / 2)) * 90, F = featDiff(r), box = r.kind === 'box';
+    // (round 17) what an air onto a rail did that the rail's own record does not hold: a flip (or several) and the grabs. Spins onto it are its onSpin.
+    function airOn(a) {
+      if (a.t < 0.25 || a.pipe) return null;
+      var ach = achieved(a); if (!ach.n && !a.grabs.length) return null;
+      var gr = grabScore(a, 'crash'), nm = ach.n ? nmAir({ sw: a.from.sw, n: ach.n, tw: 0, theta: ach.theta, front: ach.front, side: ach.side, sg: ach.sg, layout: ach.layout }) : ''; // ('crash': nothing marked used yet)
+      return { n: ach.n, layout: !!ach.layout, d: flipD(ach.n) * (ach.layout ? 1.15 : 1) + gr.d, label: [nm].concat(gr.names).join(' ').replace(/^ /, ''), grabs: gr.names, gids: a.grabs.map(function (g) { return g.id; }), t: a.t };
+    }
+    // (round 17) a rail left straight onto another one: scored as it would have been on the snow, put down clean (or sketchy, slipped), the spin between the two left to the next rail
+    function bankRail(a) {
+      var R = a.railRec, q = R.slipped ? 'sketchy' : 'clean', rec = scoreRail(a, 0, false, q, true);
+      bankKey(rec, 'rail:' + R.r.id);
+      rec.quality = q; rec.why = R.slipped ? 'Came off the ' + (R.r.kind === 'box' ? 'box' : 'rail') + ' early' : ''; rec.efh = 0; rec.airtime = a.t; rec.s = -st.pos[2]; rec.transfer = true;
+      st.score += rec.points; st.tricks.push(rec); emit({ type: 'trick', rec: rec });
+    }
+    function scoreRail(a, twAch, landSw, out, noOut) {
+      var R = a.railRec, r = R.r, ex = noOut ? 0 : Math.round(Math.abs(a.Psi) / (PI / 2)) * 90, F = featDiff(r), box = r.kind === 'box';
       var frac = clamp(R.dist / Math.max(1, r.len), 0, 1), parts = [], d = F.d * Math.pow(frac, 0.8);   // the feature, for as much of it as was ridden
       if (R.swOn) { parts.push('Switch'); d += 80; }
       if (R.onSpin >= 270) { parts.push(R.onSpin + ' On'); d += R.onSpin >= 450 ? 520 : 260; }
@@ -7021,10 +7065,12 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         else if (ex >= 270) { name += (pretzel ? ', Pretzel' : ',') + ' 270 Out'; d += 300 + (pretzel ? 150 : 0); }
         else if (landSw) { name += BRD ? ' to Fakie' : ' to Switch'; d += 60; }
       } else if (ex >= 180) { var o2 = Math.round(ex / 180) * 180; name += ', ' + o2 + ' Out'; d += o2 >= 540 ? 420 : o2 >= 360 ? 260 : 120; }
+      var OA = R.onAir;
+      if (OA) { name = OA.label + ' to ' + name; d += OA.d; if (out !== 'crash') for (var gi = 0; gi < OA.gids.length; gi++) st.grabsUsed[OA.gids[gi]] = 1; } // (round 17: "Backflip to Steep Rail Slide")
       d *= RAIL_K;
       var sty = railStyle(R, r, out, railLanding(a)), e = execOf(sty.style), tags = sty.tags.concat(R.dist > 0.6 * r.len ? r.tags || [] : []); // (how it was ridden first, then what the feature is)
       return withCallout({ kind: 'rail', name: name, points: r5(d * e), diff: Math.round(d), exec: Math.round(e * 1000) / 1000, rail: r.id, dist: R.dist, stomped: false, tags: tags, style: sty.style, styleParts: sty.parts,
-        onSpin: R.onSpin, swaps: R.swaps, pressT: Math.round(R.pressT * 100) / 100, outSpin: ex, pretzel: pretzel, feature: { len: r.len, height: Math.round(F.hMax * 100) / 100, kinks: r.kinks || 0, rainbow: F.rainbow,
+        onSpin: R.onSpin, flips: OA ? OA.n : 0, grabs: OA ? OA.grabs : [], layout: !!(OA && OA.layout), onLabel: OA ? OA.label : '', swaps: R.swaps, pressT: Math.round(R.pressT * 100) / 100, outSpin: ex, pretzel: pretzel, feature: { len: r.len, height: Math.round(F.hMax * 100) / 100, kinks: r.kinks || 0, rainbow: F.rainbow,
           gap: r.gap || 0, cannon: F.cannon, box: box, level: F.level, up: F.up, d: Math.round(F.d) } });
     }
     PARK.SCORE_GUIDE = [
@@ -7054,7 +7100,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         }
         if (vUp > 0.3 || dxa > r.lockHalf + 0.14) continue; // rising past it, or beside it
         var along = M.dot(st.vel, ra.dir); if (along < 1) continue;
-        var upT = M.qRot(a.qT, [0, 1, 0]); if (Math.acos(clamp(upT[1], -1, 1)) > 32 * DEG) continue;
+        var upT = M.qRot(a.qT, [0, 1, 0]), tiltR = Math.acos(clamp(upT[1], -1, 1)); if (tiltR > TILT_CRASH) continue; // (round 17: up to TILT_CRASH, sketchy past RAIL_TILT_OK; it was 32 degrees, and past that the legs went through the rail)
         var f = M.qRot(st.q, [0, 0, -1]), rel = M.wrapPi(Math.atan2(-f[0], -f[2]) - Math.atan2(-ra.dir[0], -ra.dir[2]));
         var eSlide = Math.abs(Math.abs(rel) - PI / 2), ePar = Math.min(Math.abs(rel), PI - Math.abs(rel)), type, yawRel, err, badOn = false;
         // (round 13) how far off the line-up the skis come down decides the catch: within LOCK_OK (about 35 deg) they lock and settle onto it; up to
@@ -7064,18 +7110,22 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         else if (relY < -0.02 && vUp < -0.3 && dxa <= hitBand + 0.15) { type = 'slide'; yawRel = sgn(rel) * PI / 2; err = eSlide; badOn = true; } // skis neither across nor along the feature as they come down on it
         else continue;
         if (a.grab) finishGrab(a);
+        // (round 17) off one rail straight onto another (a transfer): the first one is scored here, as it would have been on the snow. It was dropped.
+        if (a.railRec && a.railRec.r !== r) { bankRail(a); a.railRec = null; }
         var prev = a.railRec && a.railRec.r === r ? a.railRec : null, swapped = !!prev && Math.abs(a.Psi) > 2 && prev.since >= 1.5;
         var off = clamp((feet[0] - rX) / r.lockHalf, -1, 1);
         // hopping back onto the same rail does not reset the balance: whatever lean there was comes back down with the skier, plus a little
         // how it was put down decides how it starts: off to one side, skis not square, or still turning hard all cost balance
         var turnIn = clamp((Math.abs(a.wS) - 300 * DEG) / (600 * DEG), 0, 1) * 0.25, sketchOn = err > LOCK_OK, errK = sketchOn ? 0.45 + 0.4 * clamp((err - LOCK_OK) / (LOCK_MAX - LOCK_OK), 0, 1) : err / LOCK_OK * 0.2;
+        if (tiltR > RAIL_TILT_OK) { sketchOn = true; errK = Math.max(errK, 0.45 + 0.4 * ramp(tiltR, RAIL_TILT_OK, TILT_CRASH)); } // (round 17: a flip still coming round as it meets the rail)
         var bal0 = prev ? prev.bal * 0.9 + (rnd() - 0.5) * 0.16 + sgn(prev.bal || off || 1) * (0.05 + errK) : off * 0.4 + (rnd() - 0.5) * 0.14 + sgn(off || 1) * (errK + turnIn);
         st.rail = { r: r, t: ra.t, v: along, yawRel: yawRel, type: type, bal: clamp(bal0, prev ? -0.97 : -0.8, prev ? 0.97 : 0.8), since: 0, bal0: prev && prev.bal0 !== undefined ? prev.bal0 : clamp(bal0, -0.8, 0.8), pressAbs: prev ? prev.pressAbs || 0 : 0,
           onSpin: prev ? prev.onSpin : type === 'slide' ? 90 + 180 * Math.max(0, Math.round((Math.abs(a.Psi) - PI / 2) / PI)) : 180 * Math.round(Math.abs(a.Psi) / PI), // (round 13: the line-up it catches on) onDir: prev ? prev.onDir : sgn(a.Psi), swOn: prev ? prev.swOn : a.from.sw,
           dist: prev ? prev.dist : 0, swaps: prev ? prev.swaps + (swapped ? 1 : 0) : 0, swapDir: prev ? prev.swapDir : -1, time: 0, crouch: 0, crouchT: 0, jumpWas: false, wob: 0,
           press: 0, pressT: prev ? prev.pressT : 0, pressDir: prev ? prev.pressDir : 0, footK: a.railRec ? clamp((a.railRec.footK || 0) - a.t / FOOT_T, 0, 1) : 0, foot: 0, footDir: a.railRec ? a.railRec.footDir || 1 : 1, // (round 16: a foot still coming down from the rail just left carries on from where it is)
            footT: prev ? prev.footT || 0 : 0, footInt: prev ? prev.footInt || 0 : 0, btnT: 0, btnDir: prev ? prev.btnDir || -1 : -1, style: 0, styleT: prev ? prev.styleT : 0,
-          yawOff: M.wrapPi(rel - yawRel), yawV: clamp(a.wS || 0, -14, 14), sketchyOn: sketchOn || (prev && prev.sketchyOn), lockErr: Math.round(err / DEG) }; // (round 12, parks: the skis arrive turning; stepRail lets that settle onto the rail, see there)
+          yawOff: M.wrapPi(rel - yawRel), yawV: clamp(a.wS || 0, -14, 14), sketchyOn: sketchOn || (prev && prev.sketchyOn), lockErr: Math.round(err / DEG),
+          onAir: prev ? prev.onAir : airOn(a) }; // (round 17: a flip or a grab in the air onto it is part of the rail trick: see scoreRail) // (round 12, parks: the skis arrive turning; stepRail lets that settle onto the rail, see there)
         if (badOn) { // (round 13) too crooked to catch: the skis skid off the side it is falling to and the rider comes down on the snow beside it
           var posB = st.pos.slice(); st.rail.slipped = sgn(off || rel || 1); st.rail.badOn = true; st.mode = 'rail'; st.air = null;
           railExit('slip'); st.pos = posB; st.air.y0 = posB[1];
@@ -7897,8 +7947,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       a.big = wellPutP && efh > EFH_HEAVY ? clamp((efh - EFH_HEAVY) / EFH_HEAVY, 0.05, 1.5) : 0;
       if (tilt > TILT_CRASH) { out = 'crash'; why = a.flipOn ? (a.Phi < PI ? 'Under-rotated the flip' : 'Did not get the flip round') : ach.n > 0 ? 'Over-rotated the flip' : 'Landed off axis'; }
       else if (eh > YAW_CRASH) { out = 'crash'; why = straightFlip ? 'A straight flip off the wall comes down backward and sideways: throw it off axis' : Math.abs(a.wS) > 120 * DEG ? 'Still spinning: caught an edge' : 'Landed sideways: caught an edge'; }
-      else if (efh > (wellPutP ? EFH_MAX * SOFT : EFH_CRASH)) { out = 'crash'; why = pw.dropIn ? 'Dropped in too fast' : hit.deck ? 'Landed on the deck' : hit.lip ? 'Came down on the coping' : hit.flat ? 'Landed in the flat bottom' : 'Landed too low on the wall'; }
-      else if (a.late && (tilt > 24 * DEG || eh > 30 * DEG)) { out = 'crash'; why = 'Held the grab into the landing'; }
+      else if (efh > crashEfh(tilt, eh, a.late, TILT_CLEAN, YAW_CLEAN, YAW_CRASH, hit.deck || hit.lip || hit.flat || pw.dropIn ? 1 : 0, false, SOFT / HND.stable)) { out = 'crash'; why = pw.dropIn ? 'Dropped in too fast' : hit.deck ? 'Landed on the deck' : hit.lip ? 'Came down on the coping' : hit.flat ? 'Landed in the flat bottom' : 'Landed too low on the wall'; }
+      else if (a.late && (tilt > LATE_CRASH * TILT_CRASH || eh > LATE_CRASH * YAW_CRASH)) { out = 'crash'; why = 'Held the grab into the landing'; }
       else if (tilt > TILT_CLEAN || eh > YAW_CLEAN || (efh > EFH_HEAVY && !wellPutP) || a.late || hit.deck || hit.lip) {
         out = 'sketchy'; why = a.late ? 'Held the grab too long' : hit.deck ? 'Came down on the deck' : hit.lip ? 'Hung up on the coping' : efh > EFH_HEAVY ? (hit.flat ? 'Heavy landing in the flat bottom' : 'Heavy landing low on the wall') : tilt > TILT_CLEAN ? 'Off axis' : 'Skis not straight';
       }
@@ -24647,10 +24697,11 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   // ---- rails and boxes: the record names what was done; the course knows the feature
   function railFacts(r, C) {
     var name = String(r.name || ''), tags = r.tags || [], feat = null, i, m, f;
+    if (r.onLabel && name.indexOf(r.onLabel + ' to ') === 0) name = name.slice(r.onLabel.length + 4); // (round 17: "Backflip Mute to Switch Down Bar Slide": the air onto it is read from r.flips and r.grabs)
     if (C && C.rails) for (i = 0; i < C.rails.length; i++) if (C.rails[i].id === r.rail) { feat = C.rails[i]; break; }
     f = { r: r, name: name, id: r.rail, slide: / Slide\b|Boardslide|Lipslide/.test(name), swOn: /^Switch /.test(name), onSpin: 0, swaps: 0, press: /(Nose|Tail) Press/.test(name), outSpin: 0,
       pretzel: /Pretzel/.test(name), toSw: / to (Switch|Fakie)$/.test(name), bonus: feat ? num(feat.bonus) : 0, len: feat ? num(feat.len) : 0, box: feat ? feat.kind === 'box' : !/ Slide\b|Boardslide|Lipslide/.test(name),
-      hard: false, frac: 1, feature: feat ? String(feat.name || '') : '', bailed: has(tags, 'Bailed'), locked: has(tags, 'Locked in'), clean: r.quality !== 'sketchy', s: feat ? feat.s0 : num(r.s), d: 0, e: 0 };
+      flipsOn: num(r.flips), grabOn: !!(r.grabs && r.grabs.length), hard: false, frac: 1, feature: feat ? String(feat.name || '') : '', bailed: has(tags, 'Bailed'), locked: has(tags, 'Locked in'), clean: r.quality !== 'sketchy', s: feat ? feat.s0 : num(r.s), d: 0, e: 0 };
     if ((m = /(\d+) On /.exec(name))) f.onSpin = +m[1];
     if ((m = /(\d+) Switch-ups/.exec(name))) f.swaps = +m[1]; else if (/Switch-up\b/.test(name)) f.swaps = 1;
     if ((m = /(\d+) Out/.exec(name))) f.outSpin = +m[1];
@@ -24673,6 +24724,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     if (f.swOn) d += 8;
     d += f.onSpin >= 450 ? 38 : f.onSpin >= 270 ? 22 : 0;                                      // spin on
     d += [0, 14, 24, 30][Math.min(3, f.swaps)];                                                // switch-ups
+    if (f.flipsOn) d += 26 + 12 * Math.min(2, f.flipsOn - 1) + (f.grabOn ? 3 : 0);            // (round 17) flipped onto it
     if (f.press) d += 9;
     d += f.outSpin >= 450 ? 38 : f.outSpin >= 270 ? 22 : f.outSpin >= 180 ? 11 : f.toSw ? 4 : 0; // spin off
     if (f.pretzel) d += 10;
@@ -37660,6 +37712,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         if (r.quality === 'crash') continue;
         // the call: its name, what it paid, its style score and the reasons for it (the full list is on the run card)
         if (r.points > 0) { callout(r.name, '+' + num(r.points), r.quality === 'sketchy' || r.repeat ? 'sketchy' : 'clean', r.kind === 'butter' ? 1.3 : 2.1, r.style, reasons(r)); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
+        else if (r.repeat) callout(r.name, '+0', 'sketchy', 1.6, r.style, reasons(r)); // (round 17: a repeat is called, so a trick that pays nothing says why; it was silent)
         if (r.kind === 'butter') { tick(600); continue; }
         var hit = clamp(0.25 + r.efh / 2.5, 0.2, 1);
         thump(hit); camKick(1.2 + 3.2 * hit);
