@@ -32208,6 +32208,11 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     '  .hl-head .hl-title { font-size: 22px; } .hl-head .hl-title small { font-size: 11px; } .hl-head .hl-go { min-width: 80px; padding: 0 12px; font-size: 19px; } .hl-head .hl-auto { font-size: 15px; padding: 0 10px; margin-right: 6px; } }',
     '@media (orientation: landscape) { .hl-mapbody { flex-direction: row; } .hl-mapwrap { align-self: flex-start; } .hl-zone { height: 62%; } .hl-compass { top: calc(10px + var(--hl-st)); } .hl-wp { top: calc(44px + var(--hl-st)); } .hl-toast { top: calc(74px + var(--hl-st)); }',
     '  .hl-lz { bottom: calc(150px + var(--hl-sb)); } .hl-act { bottom: calc(86px + var(--hl-sb)); } .hl-sl, .hl-sr { bottom: calc(76px + var(--hl-sb)); } .hl-banner { top: 22%; } }',
+    /* (round 18.1) while flying nothing is printed over the ship: every message has one place, a small line under the gauges on the left, one at a time (a warning, else the
+       snow under the ship, else a note: see hud) */
+    '.hl-mode-fly .hl-toast, .hl-fly .hl-lz, .hl-fly .hl-warnline { left: calc(10px + var(--hl-sl)); right: auto; top: calc(152px + var(--hl-st)); bottom: auto; transform: none; max-width: min(210px, 54vw); padding: 5px 10px; font-family: var(--hl-text); font-size: 12px; font-weight: 700; line-height: 1.25; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; }',
+    '.hl-mode-fly .hl-toast.hl-mute { opacity: 0; transition: none; }',
+    '@media (orientation: landscape) { .hl-act { bottom: calc(14px + var(--hl-sb)); height: 48px; font-size: 21px; } }',
     '@media (prefers-reduced-motion: reduce) { .hl-toast, .hl-banner { transition: none; } }'
   ].join('\n');
 
@@ -32345,6 +32350,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (brg !== null) { var e = ((brg - hdg + 540) % 360) - 180; x = W / 2 + clamp(e, -68, 68) * 3.4; g.fillStyle = '#ff6a13'; g.beginPath(); g.moveTo(x, 60); g.lineTo(x - 9, 46); g.lineTo(x + 9, 46); g.closePath(); g.fill(); }
     }
     // data: { kt, altFt, aglFt, vsFpm, torque 0..1.2, fuel 0..1, hdg, wpName, wpBrg, wpDist (m), windKt, windRel (deg, 0 = headwind), lz: { state, text } | null, warn: { text, soft } | null, action: { label, sub } | null }
+    var ACT = el.querySelector('.hl-act');
     function hud(d) {
       txt('kt', String(Math.round(d.kt))); txt('alt', num(Math.round(d.altFt / 10) * 10)); txt('agl', d.aglFt < 1500 ? num(d.aglFt < 100 ? Math.round(d.aglFt) : Math.round(d.aglFt / 10) * 10) + ' AGL' : '');
       var vs = clamp(d.vsFpm / 5000, -1, 1), vq = Math.round(vs * 40) / 40; if (cache.vsq !== vq) { cache.vsq = vq; K.vs.style.transform = vq >= 0 ? 'scaleY(' + vq + ') translateY(-100%)' : 'scaleY(' + (-vq) + ')'; }
@@ -32354,7 +32360,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var wp = d.wpName ? d.wpName + '|' + (d.wpDist > 1500 ? (d.wpDist / 1609.34).toFixed(1) + ' mi' : num(Math.round(d.wpDist * FT / 50) * 50) + ' ft') : '';
       if (cache.wpS !== wp) { cache.wpS = wp; K.wp.hidden = !wp; if (wp) K.wp.innerHTML = '<b>' + esc(d.wpName) + '</b>' + esc(wp.split('|')[1]); }
       txt('wind', Math.round(d.windKt) + ' kt'); var wr = Math.round(d.windRel / 5) * 5; if (cache.wr !== wr) { cache.wr = wr; K.windArrow.setAttribute('transform', 'rotate(' + wr + ')'); txt('windSub', Math.abs(wr) < 40 ? 'headwind' : Math.abs(wr) > 140 ? 'tailwind' : wr > 0 ? 'from right' : 'from left'); }
-      var lz = d.lz; cls('lz', 'hl-show', !!lz); if (lz) { txt('lz', lz.text); cls('lz', 'hl-ok', lz.state === 'ok'); cls('lz', 'hl-toe', lz.state === 'toe'); cls('lz', 'hl-no', lz.state === 'no'); }
+      var lz = d.warn ? null : d.lz; cls('toast', 'hl-mute', !!(d.warn || lz)); cls('lz', 'hl-show', !!lz); if (lz) { txt('lz', lz.text); cls('lz', 'hl-ok', lz.state === 'ok'); cls('lz', 'hl-toe', lz.state === 'toe'); cls('lz', 'hl-no', lz.state === 'no'); }
       var w = d.warn; cls('warn', 'hl-show', !!w); if (w) { txt('warn', w.text); cls('warn', 'hl-soft', !!w.soft); }
       if (cache.skip !== !!d.skip) { cache.skip = !!d.skip; el.querySelector('.hl-skip').hidden = !d.skip; }
       var a = d.action; if (cache.actOn !== !!a) { cache.actOn = !!a; el.querySelector('.hl-act').classList.toggle('hl-show', !!a); } if (a) { txt('act', a.label); txt('actSub', a.sub || ''); }
@@ -32520,7 +32526,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function soundSet(on) { A.on = !!on; if (A.master) A.master.gain.value = on ? 0.8 : 0; }
     function soundQuiet() { if (A.ctx && A.slap) soundUpdate({ rpm: 0, torque: 0, ias: 0, dist: 1e6, warn: false }); }
 
-    return { el: el, show: show, mode: function () { return mode; }, input: input, skiInput: skiInput, hud: hud, markers: markers, toast: toast, banner: banner, trick: trick, skiHud: skiHud, tick: tick, skiChip: skiChip, openMap: openMap, closeMap: closeMap, mapOpen: function () { return mapOn; },
+    return { el: el, show: show, mode: function () { return mode; }, input: input, skiInput: skiInput, hud: hud, markers: markers, toast: toast, banner: banner, trick: trick, skiHud: skiHud, tick: tick, actShown: function () { return ACT.classList.contains('hl-show') ? ACT.getBoundingClientRect() : null; }, skiChip: skiChip, openMap: openMap, closeMap: closeMap, mapOpen: function () { return mapOn; },
       redrawMap: function (D) { if (!mapData) { if (D && D.select) mapSel = D.select; return; } if (D) { for (var k in D) mapData[k] = D[k]; if (D.select) mapSel = D.select; } if (mapOn) { autoBtn(); fillList(); drawMap(); } }, mapSel: function () { return mapSel; },
       card: card, cardOpen: function () { return cardOn; }, loading: loading, setExpert: setExpert, expert: function () { return expert; }, setTouch: setTouch, isTouch: function () { return touch; },
       sound: { start: soundStart, update: soundUpdate, thump: soundThump, set: soundSet, quiet: soundQuiet, ctx: function () { return A.ctx; } },
@@ -34798,7 +34804,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function anyStick(ip) { return Math.abs(ip.cx) > 0.15 || Math.abs(ip.cy) > 0.15 || Math.abs(ip.col) > 0.2 || Math.abs(ip.pedal) > 0.2; }
     function flyFrame(dt) {
       var s = F.state, ip = ui.mapOpen() || ui.cardOpen() ? inpZero : ui.input();
-      if (ap) { if (anyStick(ip) && apKind !== 'reset') { ap = null; ui.toast('Autopilot off: you have control'); } else { ip = ap(s, dt); ip.expert = false; } }
+      if (ap) { if (anyStick(ip) && apKind !== 'reset') { ap = null; } else { ip = ap(s, dt); ip.expert = false; } }
       if (s.crashed) ip = inpZero;
       F.step(dt, ip); s = F.state;
       if (ap && (ip.phase === 'landed' || s.onGround) && s.landedT > 0.6) { ap = null; apKind = ''; }
@@ -34824,8 +34830,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (ap && !s.onGround) act = { label: 'Take over', sub: apKind === 'land' ? 'Autopilot is landing' : 'Autopilot is flying' };
       // a crash: what is left settles, then the day goes on from the last landing
       if (s.crashed) {
-        if (!crashT) { crashT = 0.001; ui.banner('Crashed', s.crashed, 2600); ui.sound.thump(1); buzz([60, 40, 60]); log.crashes++; saveLog(); }
-        crashT += dt; if (crashT > 3) { crashT = 0; F.place(lastSafe); F.setLoad(riders * HELI.SHIP.riderKg); cam.init = false; ap = null; ui.toast('Back at ' + (lastSafe.name || 'your last landing')); }
+        if (!crashT) { crashT = 0.001; ui.sound.thump(1); buzz([60, 40, 60]); log.crashes++; saveLog(); }
+        crashT += dt; if (crashT > 3) { crashT = 0; F.place(lastSafe); F.setLoad(riders * HELI.SHIP.riderKg); cam.init = false; ap = null; }
       }
       setFlyCamera(false, dt);
       view.update(dt, camera, null);
@@ -34840,9 +34846,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       landInfo = { X: s.pos[0], Z: s.pos[2], ok: !!ln || tr.vert >= 60, label: ln ? ln.name + ' · ' + ln.grade : tr.vert >= 60 ? 'Your own line · ' + numStr(tr.vert * FT) + ' ft' : 'Flat ground' };
       lastSafe = { X: s.pos[0], Z: s.pos[2], psi: s.psi, name: atBase ? 'Tsaina Camp' : near ? near.name : 'your last landing' };
       if (s.contact === 'skids' && Math.abs(s.vs) < 1) ui.sound.thump(0.35); buzz(14);
-      keepWorld();
-      if (atBase || s.contact !== 'toes') { if (near && !atBase) ui.toast(near.name); }   // (round 18: the button says what can be done here)
-      else ui.toast(s.contact === 'toes' ? 'Toe-in on ' + (near ? near.name : 'the ridge') + (log.expert ? ': hold power, riders out' : ': the ship holds power. Drop in when ready') : 'Down on ' + (near ? near.name : 'the snow') + '. Drop in when ready');
+      keepWorld();   // (round 18.1: nothing is printed: the waypoint line names the place, the button says what can be done here)
     }
     function landText(L, s) {
       if (L.ok && L.kind === 'flat') return (s.agl < 25 ? 'Flat snow: let down' : 'Flat snow below') + ' · ' + Math.round(L.slope) + '°';
@@ -34866,26 +34870,38 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     }
     function hudFly(s, lz, act) {
       var wp = waypoint ? R.lzById(waypoint) : null, hdg = wrap360(-s.psi / DEG), w = s.windNow, wsp = Math.sqrt(w[0] * w[0] + w[2] * w[2]), from = wrap360(Math.atan2(-w[0], w[2]) / DEG), warn = null;
-      if (s.crashed) warn = { text: s.crashed };
+      if (s.crashed) warn = { text: 'Crashed: ' + s.crashed.charAt(0).toLowerCase() + s.crashed.slice(1) };
       else if (s.rpm < 0.9 && s.onGround) warn = { text: 'Spooling up ' + Math.round(s.rpm * 100) + '%', soft: true };
       else if (s.warn) warn = { text: s.warn, soft: !/limit|Sinking|Rolled|Out of fuel/.test(s.warn) };
       ui.hud({ kt: s.ias * KT, altFt: s.pos[1] * FT, aglFt: s.agl * FT, vsFpm: s.vs * FT * 60, torque: s.torque, fuel: s.fuel / HELI.SHIP.fuelMax, hdg: hdg,
         wpName: wp ? wp.name : '', wpBrg: wp ? wrap360(Math.atan2(wp.X - s.pos[0], -(wp.Z - s.pos[2])) / DEG) : 0, wpDist: wp ? Math.sqrt(dist2(wp.X, wp.Z, s.pos[0], s.pos[2])) : 0,
         windKt: wsp * KT, windRel: ((from - hdg + 540) % 360) - 180, lz: lz, warn: warn, action: act, skip: canSkip(s) && !ui.mapOpen() });
     }
-    var mk = [], mkV = null;
+    var mk = [], mkV = null, mkOff = {};
     function markers() {
       if (!camera) return; mkV = mkV || new THREE.Vector3(); mk.length = 0;
       var W = root.innerWidth || 800, Hh = root.innerHeight || 600, s = F.state, i;
       function put(X, Z, lift, name, kind, on) {
         var Y = R.H(X, Z) + lift, d = Math.sqrt(dist2(X, Z, s.pos[0], s.pos[2]));
         view.toScene(X, Y, Z, tq); mkV.set(tq[0], tq[1], tq[2]); mkV.project(camera);
-        var vis = on && mkV.z < 1 && mkV.x > -1.1 && mkV.x < 1.1 && mkV.y > -1.1 && mkV.y < 1.1 && d > 45 && d < 7000 && (0.5 - mkV.y * 0.5) * Hh > 84;   // (not up among the instruments and buttons)
-        mk.push({ id: name, x: (mkV.x * 0.5 + 0.5) * W, y: (0.5 - mkV.y * 0.5) * Hh, name: name, sub: vis ? (d > 1500 ? (d / 1609.34).toFixed(1) + ' mi' : numStr(Math.round(d * FT / 50) * 50) + ' ft') : '', kind: kind, on: vis });
+        var vis = on && mkV.z < 1 && mkV.x > -1.1 && mkV.x < 1.1 && mkV.y > -1.1 && mkV.y < 1.1 && d > 45 && d < 7000;   // (not up among the instruments and buttons)
+        mk.push({ id: name, x: (mkV.x * 0.5 + 0.5) * W, y: (0.5 - mkV.y * 0.5) * Hh, name: name, sub: vis ? (d > 1500 ? (d / 1609.34).toFixed(1) + ' mi' : numStr(Math.round(d * FT / 50) * 50) + ' ft') : '', kind: kind, on: vis, d: d });
       }
       for (i = 0; i < R.lzs.length; i++) put(R.lzs[i].X, R.lzs[i].Z, 8, R.lzs[i].name, R.lzs[i].id === waypoint ? 'wpt' : '', true);
       for (i = 0; i < R.pzs.length; i++) put(R.pzs[i].X, R.pzs[i].Z, 5, R.pzs[i].name, 'pz', s.agl < 900);
       put(R.base.X, R.base.Z, 6, 'Tsaina Camp', 'base', true);
+      // (round 18.1) a name is drawn only where it covers nothing: not the ship, the instruments, the messages, the sticks or the button, nor another name (the waypoint
+      // has the first say, then the nearest). One that was hidden comes back a little later than it went, so it does not flicker at an edge.
+      var port = Hh > W, box = [[0, 0, W, port ? 174 : 64], [0, 0, 232, port ? 214 : 214], [0, Hh - (port ? 176 : 164), W * 0.4, Hh], [W * 0.6, Hh - (port ? 176 : 164), W, Hh]], ar = ui.actShown ? ui.actShown() : null, j, m, b, pad, x1, y1, order = [];
+      if (ar) box.push([ar.left, ar.top, ar.right, ar.bottom]);
+      if (camMode !== 'cockpit') { view.toScene(s.pos[0], s.pos[1] + 1.4, s.pos[2], tq); mkV.set(tq[0], tq[1], tq[2]); mkV.project(camera); var pxm = Hh * 0.5 / Math.tan(camera.fov * DEG / 2) / Math.max(6, cam.dist), sx = (mkV.x * 0.5 + 0.5) * W, sy = (0.5 - mkV.y * 0.5) * Hh; if (mkV.z < 1) box.push([sx - 4.2 * pxm, sy - 3 * pxm, sx + 4.2 * pxm, sy + 4 * pxm]); }
+      for (i = 0; i < mk.length; i++) if (mk[i].on) order.push(i);
+      order.sort(function (p, q) { return (mk[q].kind === 'wpt') - (mk[p].kind === 'wpt') || mk[p].d - mk[q].d; });
+      for (i = 0; i < order.length; i++) {
+        m = mk[order[i]]; pad = mkOff[m.id] ? 12 : 0; x1 = m.x + 18 + m.name.length * 6.2; y1 = m.y + 18; m.on = x1 < W + 30;
+        for (j = 0; j < box.length && m.on; j++) { b = box[j]; if (m.x - 9 - pad < b[2] && x1 + pad > b[0] && m.y - 10 - pad < b[3] && y1 + pad > b[1]) m.on = false; }
+        mkOff[m.id] = !m.on; if (m.on) box.push([m.x - 9, m.y - 10, x1, y1]);
+      }
       ui.markers(mk);
     }
     var tq = [0, 0, 0];
@@ -34923,15 +34939,15 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     // ---------------------------------------------------------------- buttons, keys and the map
     function action(id, arg) {
       if (ui && ui.sound) ui.sound.start(o.audio || null);
-      if (id === 'cam') { camMode = camMode === 'chase' ? 'far' : camMode === 'far' ? 'cockpit' : 'chase'; cam.init = false; log.cam = camMode; saveLog(); ui.toast(camMode === 'chase' ? 'Chase camera' : camMode === 'far' ? 'Wide camera' : 'Left seat'); return; }
+      if (id === 'cam') { camMode = camMode === 'chase' ? 'far' : camMode === 'far' ? 'cockpit' : 'chase'; cam.init = false; log.cam = camMode; saveLog(); return; }
       if (id === 'map') { if (state === 'fly' || (state === 'ski' && external && o.onPause)) { if (ui.mapOpen()) { ui.closeMap(); if (state === 'ski') o.onPause(false); } else { if (state === 'ski') o.onPause(true); openMap(state === 'ski' ? 'Tap a pickup ring to send the ship there' : ''); } } return; }
       if (id === 'fly') { ui.closeMap(); if (state === 'ski' && o.onPause) o.onPause(false); return; }
       if (id === 'send') { if (state !== 'ski') return; for (var iz = 0; iz < R.pzs.length; iz++) if (R.pzs[iz].id === arg) { sendShip(R.pzs[iz]); ui.toast('Ship to ' + R.pzs[iz].name); leadId = arg; run.sent = true; } ui.redrawMap({ pickup: arg }); return; }
       if (state === 'ski' && (id === 'auto' || id === 'skip' || id === 'waypoint' || id === 'line')) return;
       if (id === 'auto') { ui.closeMap(); if (waypoint) autoTo(waypoint); return; }
       if (id === 'skip') { if (waypoint) skipTo(waypoint); else ui.toast('Pick a peak on the map first'); return; }
-      if (id === 'waypoint') { waypoint = arg; var z = R.lzById(arg); if (z && mapLine && (lineById(mapLine) || {}).lz !== arg) mapLine = null; ui.toast('Waypoint: ' + (z ? z.name : '')); ui.redrawMap({ waypoint: waypoint, line: mapLine, select: waypoint }); return; }
-      if (id === 'line') { var ln = lineById(arg); if (ln) { mapLine = ln.id; waypoint = ln.lz; ui.toast(ln.name + ': land on ' + R.lzById(ln.lz).name); ui.redrawMap({ waypoint: waypoint, line: mapLine, select: waypoint }); } return; }
+      if (id === 'waypoint') { waypoint = arg; var z = R.lzById(arg); if (z && mapLine && (lineById(mapLine) || {}).lz !== arg) mapLine = null; ui.redrawMap({ waypoint: waypoint, line: mapLine, select: waypoint }); return; }
+      if (id === 'line') { var ln = lineById(arg); if (ln) { mapLine = ln.id; waypoint = ln.lz; ui.redrawMap({ waypoint: waypoint, line: mapLine, select: waypoint }); } return; }
       if (id === 'expert') { log.expert = !!arg; saveLog(); ui.toast(arg ? 'Expert: real collective, pedals, no hover hold' : 'Assist: the ship holds a hover when you let go'); return; }
       if (id === 'exit') { exit(); return; }
       if (id === 'continue') { if (state === 'card') boardAndFly(); return; }
@@ -34939,7 +34955,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (id === 'act') {
         var s = F.state;
         if (state !== 'fly') return;
-        if (ap && !s.onGround) { ap = null; ui.toast('You have control'); return; }
+        if (ap && !s.onGround) { ap = null; return; }
         if (s.onGround && !s.crashed) {
           if (dist2(s.pos[0], s.pos[2], R.base.X, R.base.Z) < 70 * 70) { if (s.fuel < HELI.SHIP.fuelMax * 0.92) { F.refuel(HELI.SHIP.fuelMax); ui.toast('Tanks full'); return; } }
           dropIn(); return;
@@ -34962,7 +34978,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function autoTo(id, landNow) {
       var z = R.lzById(id); if (!z) return;
       var f0 = R.fall(z.X, z.Z, 30), psi = f0[2] > 0.05 ? Math.atan2(f0[0], f0[1]) : F.state.psi;   // nose uphill on a slope: away from the fall line
-      ap = F.autopilot({ X: z.X, Z: z.Z, psi: psi }); apKind = landNow ? 'land' : 'fly'; ui.toast(landNow ? 'Autopilot: landing on ' + z.name : 'Autopilot: flying to ' + z.name + '. Touch the sticks to take over');
+      ap = F.autopilot({ X: z.X, Z: z.Z, psi: psi }); apKind = landNow ? 'land' : 'fly';
     }
     function openMap(sub) {
       var s = F ? F.state : null;
