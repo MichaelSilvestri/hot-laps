@@ -122,8 +122,15 @@ body.open #speedBox { right: calc(120px + var(--sr)); }
 /* portrait with thumbs: the gauges sit just under the rider's skis, beside the button arc (not over the body), above the Butter button whatever its size */
 body.portrait.touch .gauge { left: calc(12px + var(--sl)); margin-left: 0; bottom: auto; }
 body.portrait.touch.lefty .gauge { left: auto; right: calc(12px + var(--sr)); }
-body.portrait.touch #gWind { top: min(70%, calc(100% - 166px * var(--bs) - 72px - var(--sb))); }
-body.portrait.touch #gLow { top: calc(min(70%, calc(100% - 166px * var(--bs) - 72px - var(--sb))) + 34px); }
+body.portrait.touch #gLow { width: 190px; top: calc(min(70%, calc(100% - 166px * var(--bs) - 72px - var(--sb))) + 64px); }
+/* (round 20) the wind-up never lies over the rider: with thumbs it is a ring round the Jump button, and what the stick would throw is named above Grab; with keys the bar stands to the right of the rider */
+#gWind { left: calc(50% + 130px); margin-left: 0; width: 180px; }
+body.touch #gWind, body.portrait.touch #gWind { left: auto; right: calc(16px + var(--sr)); top: auto; bottom: calc(204px * var(--bs) + var(--sb)); width: 180px; height: 26px; }
+body.portrait.touch #gWind { bottom: calc(222px * var(--bs) + var(--sb)); }
+body.touch #gWind .bar { display: none; } body.touch #gWind small { top: auto; bottom: 4px; font-size: 13px; text-align: right; }
+body.touch.lefty #gWind, body.portrait.touch.lefty #gWind { right: auto; left: calc(16px + var(--sl)); } body.touch.lefty #gWind small { text-align: left; }
+#windRing { position: absolute; inset: -9px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .15s ease; transform: none; background: conic-gradient(var(--stomp) calc(var(--w, 0) * 360deg), rgba(13,26,43,.75) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); }
+#windRing.on { opacity: 1; }
 /* contextual buttons on the open mountain */
 .ctx { pointer-events: none; position: absolute; right: calc(12px + var(--sr)); top: calc(64px + var(--st)); height: 40px; padding: 0 14px; border-radius: 20px; background: var(--ice); color: var(--ink); font-family: var(--font-display); font-weight: 900; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; opacity: 0; transition: opacity .2s ease; white-space: nowrap; }
 .ctx.show { opacity: 1; pointer-events: auto; }
@@ -370,7 +377,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   <button class="tb" id="btnButter" aria-label="Butter and 180: hold on the snow to butter, tap to hop 180, press in the air for one more half turn, on a rail for a switch-up. Slide onto it from Jump to butter off a lip"><b id="bbTop">180</b><small id="bbSub">Butter</small></button>
   <button class="tb" id="btnGrab" aria-label="Grab: hold, slide to choose the grab, keep sliding to tweak it">Grab</button>
   <button class="tb" id="btnBrake" aria-label="Brake: hold to check your speed. In soft snow, with the stick to a side, it is a pow slash"><b id="brTop">Brake</b></button>
-  <button class="tb" id="btnJump" aria-label="Jump: hold to crouch and wind up, let go to pop">Jump</button>
+  <button class="tb" id="btnJump" aria-label="Jump: hold to crouch and wind up, let go to pop">Jump<i id="windRing"></i></button>
   <div id="grabDial"><div class="tw" id="grabTw"></div><div class="ring"></div><div class="hub"></div><i data-g="truck" style="left:0;top:-52px">Truck</i><i data-g="tail" style="left:0;top:52px">Tail</i><i data-g="mute" style="left:-58px;top:0">Mute</i><i data-g="japan" style="left:58px;top:0">Japan</i><i data-g="nose" style="left:44px;top:-36px">Nose</i><i data-g="blunt" style="left:44px;top:36px">Blunt</i><i data-g="nose" style="left:-44px;top:-36px">Nose</i><i data-g="blunt" style="left:-44px;top:36px">Blunt</i><div id="grabKnob"></div><div id="grabTag"></div></div>
 </div>
 
@@ -484,7 +491,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     <div class="eyebrow">Trick guide</div>
     <h2>How it rides</h2>
     <h3>Wind-up and throw</h3>
-    <p>Hold Jump to crouch and wind up: the bar is your torque. Let go at the lip to pop. Whatever the stick holds as you leave sets the rotation, with the whole wind-up behind it. The air is still yours after that: stay wrapped or open up, add a half turn, dip a spin off axis, or start a late flip with what the body can find by itself. You can still steer while crouched, a little less than standing.</p>
+    <p>Hold Jump to crouch and wind up: the ring round Jump (the bar, on a computer) is your torque. Let go at the lip to pop. Whatever the stick holds as you leave sets the rotation, with the whole wind-up behind it. The air is still yours after that: stay wrapped or open up, add a half turn, dip a spin off axis, or start a late flip with what the body can find by itself. You can still steer while crouched, a little less than standing.</p>
     <h3>In the air</h3>
     <ul>
       <li><b>Spin</b>: stick left or right at the lip. A spin carries its momentum: hold to stay wrapped and fast, let go to open up, slow down and float round to the landing. More wind-up means more spin, so match it to the jump.</li>
@@ -30955,7 +30962,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       '  float cp = vLat * 27.0, cK = gm * (1.0 - smoothstep(5.0, 24.0, vDist)) * smoothstep(0.8, 0.95, ice);',
       '  alb *= 1.0 - 0.075 * cK * (0.5 + 0.5 * sin(cp));',
       '  float pw = abs(fract(vLat / 5.4) - 0.5) * 2.0; alb *= mix(vec3(1.0), vec3(1.035, 1.028, 1.012) * (1.0 - 0.035 * smoothstep(0.88, 0.98, pw) * (1.0 - smoothstep(60.0, 200.0, vDist))), gm);',
-      '  float wd = (1.0 - b.a) * smoothstep(420.0, 1300.0, vDist); wd = smoothstep(0.12, 0.75, wd + 0.22 * (f2.a - 0.5)); alb = mix(alb, vec3(0.012, 0.036, 0.022) * (0.6 + 0.8 * f2.r), wd * 0.95);', ''].join('\n'))
+      '  float wd = (1.0 - b.a) * smoothstep(420.0, 1300.0, vDist); wd = smoothstep(0.02, 1.0, wd + 0.5 * (f2.a - 0.5) + 0.3 * (f2.r - 0.5));',
+      // (round 20) seen from afar a wood is crowns and the snow between them, not one gray sheet: a grain of about 8 m, and one of about 24 for farther off
+      '  if (wd > 0.0) { float g1 = texture2D(tN, vP.xz / vec2(2700.0, 4100.0), -1.6).r, g2 = texture2D(tN, vP.xz / vec2(8200.0, 11300.0) + 0.37, -1.6).g, g3 = texture2D(tF, vP.xz / 610.0).a, gr = 0.5 + 1.25 * (0.55 * g1 + 0.45 * g2 - 0.5) + 0.5 * (g3 - 0.5), cv = smoothstep(gr - 0.12, gr + 0.12, wd * 0.80); alb = mix(alb, vec3(0.016, 0.058, 0.026) * (0.45 + 1.1 * g2), cv * 0.95); }', ''].join('\n'))
     // after dark the parks stand under floodlights (lamp: a park's own snow, pools under the towers) and the runs near the rider are lit for night skiing
     .replace("  c = applyFog(tone(c), vP - camR, vDist);", "  c += alb * vec3(1.0, 0.93, 0.80) * night * (lamp * (0.15 + 0.035 * sin(vP.z * 0.16)) + (0.03 + 0.13 * gm) * exp(-vDist / 85.0)) * (0.4 + 0.6 * N.y); c = applyFog(tone(c), vP - camR, vDist);")
     .replace('varying float vRel;', 'varying float vRel; varying float vLat; uniform float lamp;');
@@ -35349,63 +35358,66 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
 
   // ================================================================ the layout
   var BASE_Y = 1180, SIZE = 5120, HALF = SIZE / 2, OZ = 2150, D = 8, N = SIZE / D + 1;
+  var VILLAGE = -170, S_CONE = 3700;       // (round 20) the village lies 170 m lower than it did: the lower half was flat
   var BASE = [0, 4185], HUB = [10, 1330], SUMMIT = [0, 78];
   // the parks: where the start gate stands, and the pitch of the hill round them comes from the columns
   var PLACE = [
     { id: 'sunny', x: -900, s: 1650, y: 412, grade: 'blue' },
-    { id: 'firsttracks', x: -900, s: 2700, y: 234, grade: 'green' },
+    { id: 'firsttracks', x: -900, s: 2700, y: 180, grade: 'green' },
     { id: 'flow', x: -520, s: 1580, y: 445, grade: 'blue' },
-    { id: 'bigair', x: -520, s: 2800, y: 290, grade: 'double' },
+    { id: 'bigair', x: -520, s: 2800, y: 243, grade: 'double' },
     { id: 'pipe', x: 0, s: 1900, y: 380, grade: 'black' },
-    { id: 'mega', x: 0, s: 2260, y: 283, grade: 'black' },
+    { id: 'mega', x: 0, s: 2260, y: 272, grade: 'black' },
     { id: 'contest', x: 480, s: 1650, y: 458, grade: 'black' },
     { id: 'jibyard', x: 860, s: 1700, y: 409, grade: 'blue' },
     { id: 'proline', x: 1200, s: 1000, y: 640, grade: 'double' }
   ];
-  function coneY(x, s) { var dx = x - BASE[0], ds = s - BASE[1], d = Math.sqrt(dx * dx + ds * ds); return 0.1 * Math.max(0, Math.sqrt(d * d + 900) - 62) + 0.012 * d; }
+  function coneY(x, s) { var dx = x - BASE[0], ds = s - BASE[1], d = Math.sqrt(dx * dx + ds * ds); return VILLAGE + 0.19 * Math.max(0, Math.sqrt(d * d + 900) - 62) + 0.012 * d; }   // (round 20: 11 degrees down to the village, was 6)
   // each column: x, then (s, y above the base) from the crest down. 'park' knots are filled in from the park's own profile
   var COLS = [
-    { x: -1650, k: [[90, 700], [900, 540], [1650, 400], [2700, 262], [3500, 0]] },
-    { x: -1250, k: [[90, 790], [700, 620], [1200, 505], [1650, 424], [2600, 262], [3500, 0]] },
-    { x: -900, k: [[80, 850], [700, 652], [1200, 508], ['sunny'], ['firsttracks'], [3500, 0]] },
-    { x: -520, k: [[74, 940], [170, 912], [420, 745], [800, 606], [1200, 512], ['flow'], ['bigair'], [3500, 0]] },
-    { x: 0, k: [[52, 1000], [150, 991], [430, 778], [700, 662], [1100, 560], [1330, 520], ['pipe'], ['mega'], [3500, 0]] },
-    { x: 480, k: [[74, 962], [190, 936], [460, 752], [800, 618], [1200, 522], ['contest'], [3000, 190], [3500, 0]] },
-    { x: 860, k: [[80, 908], [500, 742], [1000, 570], [1400, 480], ['jibyard'], [2900, 224], [3500, 0]] },
-    { x: 1200, k: [[80, 862], [600, 736], ['proline'], [2700, 232], [3500, 0]] },
-    { x: 1650, k: [[90, 740], [900, 600], [1650, 440], [2700, 262], [3500, 0]] }
+    { x: -1650, k: [[90, 700], [900, 540], [1650, 400], [2700, 235], [3700, 0]] },
+    { x: -1250, k: [[90, 790], [700, 620], [1200, 505], [1650, 424], [2700, 215], [3200, 140], [3700, 0]] },
+    { x: -900, k: [[80, 850], [700, 668], [1200, 526], ['sunny'], ['firsttracks'], [3700, 0]] },
+    { x: -520, k: [[74, 940], [170, 912], [420, 745], [800, 638], [1200, 530], ['flow'], ['bigair'], [3700, 0]] },
+    { x: 0, k: [[52, 1000], [150, 991], [430, 778], [700, 690], [1100, 602], [1330, 524], ['pipe'], ['mega'], [3700, 0]] },
+    { x: 480, k: [[74, 962], [190, 936], [460, 752], [800, 648], [1200, 540], ['contest'], [3000, 122], [3700, 0]] },
+    { x: 860, k: [[80, 908], [500, 742], [1000, 602], [1400, 494], ['jibyard'], [2900, 182], [3700, 0]] },
+    { x: 1200, k: [[80, 862], [600, 736], ['proline'], [2700, 165], [3700, 0]] },
+    { x: 1650, k: [[90, 740], [900, 600], [1650, 440], [2700, 235], [3700, 0]] }
   ];
+  // (round 20) what makes a run its own: wave [length m, slope +-] steep pitches and benches in turn; weave [m to a side, length m] and berm (bank of the turns) make a
+  // cross course; walls (m) a trough with banks to ride up on both sides; kit: which features stand on it (see KITS).
   // runs: center lines drawn by hand on the columns; w = half width. Roads and greens are carved to an even grade.
   var RUNS = [
     // --- off the summit
     { id: 'skyline', name: 'Skyline', grade: 'green', w: 11, trace: { from: [40, 96], first: [[330, 120], [640, 128], [930, 142]], grade: 0.150, side: 1, xMin: 215, xMax: 1010, to: [10, 1330] } },
-    { id: 'ridgeline', name: 'Ridgeline', grade: 'blue', w: 17, pts: [[-40, 96], [-260, 118], [-520, 128], [-760, 190], [-880, 330], [-840, 520], [-930, 720], [-880, 940], [-960, 1160], [-890, 1360], [-905, 1560]] },
+    { id: 'ridgeline', name: 'Ridgeline', grade: 'blue', w: 17, wave: [150, 0.13], kit: 'rolls', pts: [[-40, 96], [-260, 118], [-520, 128], [-760, 190], [-880, 330], [-840, 520], [-930, 720], [-880, 940], [-960, 1160], [-890, 1360], [-905, 1560]] },
     { id: 'westbowl', name: 'West Bowl', grade: 'black', w: 26, open: true, pts: [[-430, 140], [-500, 260], [-560, 420], [-500, 620], [-560, 820], [-520, 1040], [-545, 1290], [-520, 1500]] },
     { id: 'headwall', name: 'Headwall', grade: 'double', w: 30, open: true, wild: true, pts: [[-60, 128], [-95, 260], [-60, 420], [-110, 620], [-60, 820], [-80, 1020], [-20, 1250]] },
     { id: 'gravity', name: 'Gravity', grade: 'black', w: 20, moguls: [420, 640], pts: [[210, 150], [235, 330], [200, 520], [245, 760], [205, 960], [150, 1150], [60, 1290]] },
     { id: 'vertigo', name: 'Vertigo Chutes', grade: 'double', w: 26, open: true, wild: true, pts: [[480, 150], [470, 300], [500, 470], [440, 660], [430, 860], [330, 1060], [140, 1270]] },
-    { id: 'longshadow', name: 'Long Shadow', grade: 'blue', w: 18, pts: [[720, 142], [800, 300], [740, 500], [830, 700], [760, 900], [840, 1100], [780, 1300], [840, 1480], [850, 1625]] },
-    { id: 'eastwind', name: 'East Wind', grade: 'blue', w: 17, pts: [[1010, 146], [1130, 260], [1210, 420], [1150, 600], [1215, 780], [1195, 940]] },
+    { id: 'longshadow', name: 'Long Shadow', grade: 'blue', w: 18, wave: [170, 0.15], kit: 'booters', pts: [[720, 142], [800, 300], [740, 500], [830, 700], [760, 900], [840, 1100], [780, 1300], [840, 1480], [850, 1625]] },
+    { id: 'eastwind', name: 'East Wind', grade: 'blue', w: 17, wave: [130, 0.12], weave: [9, 150], berm: 0.3, kit: 'cross', pts: [[1010, 146], [1130, 260], [1210, 420], [1150, 600], [1215, 780], [1195, 950]] },
     // --- roads out of Midway, along the tops of the parks
     { id: 'westroad', name: 'West Road', grade: 'green', road: true, w: 9, pts: [[-40, 1345], [-240, 1425], [-430, 1510], [-560, 1536], [-740, 1575], [-915, 1612], [-1080, 1665], [-1130, 1740]] },
     { id: 'eastroad', name: 'East Road', grade: 'green', road: true, w: 9, pts: [[60, 1345], [240, 1440], [400, 1560], [520, 1604], [690, 1640], [870, 1664], [1010, 1700], [1040, 1780]] },
-    { id: 'center', name: 'Center Stage', grade: 'blue', w: 16, pts: [[10, 1372], [-14, 1500], [10, 1640], [0, 1780], [0, 1880]] },
+    { id: 'center', name: 'Center Stage', grade: 'blue', w: 16, wave: [120, 0.1], kit: 'rolls', pts: [[10, 1372], [-14, 1500], [10, 1640], [0, 1780], [0, 1880]] },
     // --- between the parks, down to the base
-    { id: 'meadowlark', name: 'Meadowlark', grade: 'green', w: 19, pts: [[-1130, 1740], [-1180, 1900], [-1120, 2100], [-1180, 2320], [-1125, 2540], [-1170, 2760], [-1110, 2980], [-1120, 3200], [-1000, 3420], [-760, 3640], [-480, 3850], [-190, 4060], [-40, 4150]] },
-    { id: 'sidewinder', name: 'Sidewinder', grade: 'blue', w: 17, pts: [[-705, 1580], [-660, 1730], [-745, 1890], [-670, 2050], [-750, 2220], [-680, 2400], [-745, 2580], [-690, 2760], [-740, 2960], [-690, 3180], [-660, 3400], [-450, 3640], [-250, 3860], [-90, 4080]] },
-    { id: 'papertrail', name: 'Paper Trail', grade: 'blue', w: 16, pts: [[-255, 1440], [-300, 1580], [-235, 1760], [-300, 1940], [-240, 2120], [-300, 2320], [-235, 2520], [-290, 2740], [-245, 2960], [-290, 3180], [-250, 3400], [-190, 3640], [-110, 3880], [-40, 4100]] },
-    { id: 'cruiser', name: 'Cruiser', grade: 'blue', w: 21, pts: [[238, 1445], [290, 1600], [225, 1780], [285, 1960], [220, 2140], [285, 2340], [225, 2540], [280, 2740], [225, 2960], [275, 3180], [230, 3400], [170, 3640], [100, 3880], [40, 4100]] },
-    { id: 'hammerhead', name: 'Hammerhead', grade: 'black', w: 17, moguls: [2420, 2640], pts: [[680, 1645], [640, 1800], [700, 1980], [645, 2180], [700, 2380], [650, 2600], [690, 2820], [640, 3040], [610, 3280], [470, 3500], [320, 3720], [180, 3930], [70, 4110]] },
-    { id: 'homeward', name: 'Homeward', grade: 'green', w: 18, pts: [[1040, 1780], [1010, 1940], [1055, 2120], [1005, 2320], [1050, 2520], [1000, 2740], [1040, 2960], [990, 3180], [900, 3400], [690, 3620], [440, 3830], [200, 4030], [50, 4140]] },
+    { id: 'meadowlark', name: 'Meadowlark', grade: 'green', w: 19, wave: [160, 0.045], walls: 1.4, kit: 'easy', pts: [[-1130, 1740], [-1180, 1900], [-1120, 2100], [-1180, 2320], [-1125, 2540], [-1170, 2760], [-1110, 2980], [-1120, 3200], [-1000, 3420], [-760, 3640], [-480, 3850], [-190, 4060], [-40, 4150]] },
+    { id: 'sidewinder', name: 'Sidewinder', grade: 'blue', w: 17, wave: [140, 0.12], weave: [12, 145], berm: 0.34, kit: 'cross', pts: [[-705, 1580], [-660, 1730], [-745, 1890], [-670, 2050], [-750, 2220], [-680, 2400], [-745, 2580], [-690, 2760], [-740, 2960], [-690, 3180], [-660, 3400], [-450, 3640], [-250, 3860], [-90, 4080]] },
+    { id: 'papertrail', name: 'Paper Trail', grade: 'blue', w: 16, wave: [160, 0.11], walls: 3.6, kit: 'walls', pts: [[-255, 1440], [-300, 1580], [-235, 1760], [-300, 1940], [-240, 2120], [-300, 2320], [-235, 2520], [-290, 2740], [-245, 2960], [-290, 3180], [-250, 3400], [-190, 3640], [-110, 3880], [-40, 4100]] },
+    { id: 'cruiser', name: 'Cruiser', grade: 'blue', w: 21, wave: [175, 0.17], kit: 'booters', pts: [[238, 1445], [290, 1600], [225, 1780], [285, 1960], [220, 2140], [285, 2340], [225, 2540], [280, 2740], [225, 2960], [275, 3180], [230, 3400], [170, 3640], [100, 3880], [40, 4100]] },
+    { id: 'hammerhead', name: 'Hammerhead', grade: 'black', w: 17, moguls: [2420, 2640], wave: [190, 0.2], kit: 'steep', pts: [[680, 1645], [640, 1800], [700, 1980], [645, 2180], [700, 2380], [650, 2600], [690, 2820], [640, 3040], [610, 3280], [470, 3500], [320, 3720], [180, 3930], [70, 4110]] },
+    { id: 'homeward', name: 'Homeward', grade: 'green', w: 18, wave: [150, 0.045], walls: 1.4, kit: 'easy', pts: [[1040, 1780], [1010, 1940], [1055, 2120], [1005, 2320], [1050, 2520], [1000, 2740], [1040, 2960], [990, 3180], [900, 3400], [690, 3620], [440, 3830], [200, 4030], [50, 4140]] },
     // --- out of the parks
-    { id: 'proout', name: 'Pro Runout', grade: 'blue', w: 17, pts: [[1200, 1915], [1200, 2040], [1180, 2200], [1210, 2400], [1160, 2620], [1110, 2820], [1040, 2960]] },
-    { id: 'sunnyout', name: 'Sunny Side Out', grade: 'green', w: 14, pts: [[-900, 2325], [-905, 2440], [-880, 2560], [-900, 2690]] },
-    { id: 'trackhome', name: 'Track Home', grade: 'green', w: 15, pts: [[-900, 3285], [-890, 3400], [-760, 3560], [-600, 3730], [-480, 3850]] },
-    { id: 'flowout', name: 'Flow Out', grade: 'blue', w: 14, pts: [[-520, 2338], [-540, 2460], [-500, 2620], [-520, 2770]] },
-    { id: 'airout', name: 'Soft Landing', grade: 'green', w: 18, pts: [[-520, 3125], [-515, 3280], [-450, 3480], [-330, 3700], [-250, 3860]] },
-    { id: 'megaout', name: 'Curtain Call', grade: 'green', w: 18, pts: [[0, 3230], [0, 3400], [-20, 3650], [10, 3900], [0, 4120]] },
-    { id: 'goldout', name: 'Victory Lap', grade: 'blue', w: 18, pts: [[480, 2445], [500, 2600], [440, 2800], [490, 3000], [420, 3230], [330, 3460], [220, 3700], [120, 3930], [50, 4120]] },
-    { id: 'jibout', name: 'Back Alley', grade: 'blue', w: 16, pts: [[860, 2238], [880, 2400], [820, 2600], [880, 2800], [830, 3020], [780, 3260], [600, 3490], [420, 3700], [240, 3920], [90, 4120]] },
+    { id: 'proout', name: 'Pro Runout', grade: 'blue', w: 17, wave: [130, 0.1], weave: [10, 150], berm: 0.3, kit: 'cross', pts: [[1200, 1915], [1200, 2040], [1180, 2200], [1210, 2400], [1160, 2620], [1110, 2820], [1040, 2960]] },
+    { id: 'sunnyout', name: 'Sunny Side Out', grade: 'blue', w: 14, wave: [120, 0.08], kit: 'rolls', pts: [[-900, 2325], [-905, 2440], [-880, 2560], [-900, 2690]] },
+    { id: 'trackhome', name: 'Track Home', grade: 'green', w: 15, wave: [120, 0.045], kit: 'easy', pts: [[-900, 3285], [-935, 3390], [-880, 3500], [-740, 3570], [-690, 3690], [-590, 3790], [-480, 3850]] },
+    { id: 'flowout', name: 'Flow Out', grade: 'blue', w: 14, wave: [110, 0.1], walls: 3, kit: 'walls', pts: [[-520, 2338], [-540, 2460], [-500, 2620], [-520, 2770]] },
+    { id: 'airout', name: 'Soft Landing', grade: 'blue', w: 18, wave: [140, 0.1], kit: 'rolls', pts: [[-520, 3125], [-515, 3280], [-450, 3480], [-330, 3700], [-250, 3860]] },
+    { id: 'megaout', name: 'Curtain Call', grade: 'blue', w: 18, wave: [165, 0.16], kit: 'booters', pts: [[0, 3230], [0, 3400], [-20, 3650], [10, 3900], [0, 4120]] },
+    { id: 'goldout', name: 'Victory Lap', grade: 'blue', w: 18, wave: [150, 0.15], kit: 'booters', pts: [[480, 2445], [500, 2600], [440, 2800], [490, 3000], [420, 3230], [330, 3460], [220, 3700], [120, 3930], [50, 4120]] },
+    { id: 'jibout', name: 'Back Alley', grade: 'blue', w: 16, wave: [135, 0.13], walls: 3.2, kit: 'walls', pts: [[860, 2238], [880, 2400], [820, 2600], [880, 2800], [830, 3020], [780, 3260], [600, 3490], [420, 3700], [240, 3920], [90, 4120]] },
     { id: 'pipelink', name: 'Pipe Dream', grade: 'blue', w: 15, pts: [[0, 2130], [0, 2190], [0, 2250]] },
     // --- link roads: from the runs to the parks beside them
     { id: 'catwalk', name: 'Catwalk', grade: 'green', road: true, w: 8, pts: [[-262, 1690], [-190, 1770], [-90, 1835], [-6, 1880]] },
@@ -35413,7 +35425,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     { id: 'shortcut', name: 'Shortcut', grade: 'green', road: true, w: 8, pts: [[-262, 2040], [-190, 2130], [-85, 2200], [-6, 2244]] },
     { id: 'detour', name: 'Detour', grade: 'green', road: true, w: 8, pts: [[262, 2035], [190, 2130], [85, 2202], [6, 2244]] },
     { id: 'crossover', name: 'Side Door', grade: 'green', w: 10, pts: [[-452, 1530], [-436, 1660], [-446, 1860], [-434, 2060], [-448, 2250], [-500, 2390], [-530, 2470]] },
-    { id: 'backdoor', name: 'Back Door', grade: 'green', road: true, w: 8, pts: [[-722, 2300], [-790, 2440], [-850, 2580], [-894, 2684]] },
+    { id: 'backdoor', name: 'Back Door', grade: 'green', road: true, w: 8, pts: [[-730, 2215], [-790, 2360], [-852, 2530], [-894, 2684]] },
     { id: 'milkrun', name: 'Milk Run', grade: 'green', road: true, w: 9, pts: [[-1138, 2430], [-1050, 2540], [-965, 2620], [-906, 2684]] }
   ];
   // the lifts, bottom to top
@@ -35526,7 +35538,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var kn = [];
       c.k.forEach(function (q) {
         if (typeof q[0] === 'string') { var p = byId[q[0]]; kn.push([p.s0, p.yTop - BASE_Y + 0.3], [p.s1, p.yEnd - BASE_Y]); }
-        else if (q[1] === 0) kn.push([q[0], coneY(c.x, q[0])], [q[0] + 250, coneY(c.x, q[0] + 250)]);
+        else if (q[0] === S_CONE) kn.push([q[0], coneY(c.x, q[0])], [q[0] + 250, coneY(c.x, q[0] + 250)]);
         else kn.push(q);
       });
       return { x: c.x, f: pchip(kn), top: kn[0][0] };
@@ -35540,7 +35552,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     for (j = 0; j < N; j++) {
       var s = OZ + HALF - j * D, ci, crest;                                       // (Z = -HALF + j D, s = OZ - Z)
       for (ci = 0; ci < cols.length; ci++) { crest = cols[ci].top; cy[ci] = s >= crest ? cols[ci].f(s) : cols[ci].f(crest) - 0.62 * (Math.sqrt((crest - s) * (crest - s) + 900) - 30); }
-      var kc = smooth(3380, 3680, s);
+      var kc = smooth(3480, 3760, s);
       for (i = 0; i < N; i++) {
         var x = -HALF + i * D, a = 0, y; while (a < cols.length - 2 && x > cols[a + 1].x) a++;
         var t = clamp((x - cols[a].x) / (cols[a + 1].x - cols[a].x), 0, 1), pl = 62 / (cols[a + 1].x - cols[a].x); t = smooth(pl, 1 - pl, t);
@@ -35583,13 +35595,26 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     }
     var runs = RUNS.map(function (r, ri) {
       var P = spline(r.pts || traceRun(r.trace), 5), n = P.length;
-      return { id: r.id, name: r.name, grade: r.grade, road: !!r.road, wild: !!r.wild, open: !!r.open, w: r.w, moguls: r.moguls, P: P, ys: null, len: P[n - 1][2], i: ri + 1, pts: P.filter(function (p, qq) { return qq % 6 === 0 || qq === n - 1; }).map(function (p) { return [p[0], p[1]]; }), top: [P[0][0], P[0][1]], end: [P[n - 1][0], P[n - 1][1]] };
+      if (r.weave) { // it swings from side to side of its line
+        var W0 = P.map(function (p) { return p.slice(); }), LT = P[n - 1][2]; P = spline(W0.map(function (p, q) { var a = W0[Math.max(0, q - 1)], b = W0[Math.min(n - 1, q + 1)], l = Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2)) || 1, k = r.weave[0] * Math.sin(2 * Math.PI * p[2] / r.weave[1]) * smooth(30, 110, p[2]) * smooth(30, 110, LT - p[2]); return [p[0] + (b[1] - a[1]) / l * k, p[1] - (b[0] - a[0]) / l * k]; }).filter(function (p, q) { return q % 4 === 0 || q === n - 1; }), 5); n = P.length;
+      }
+      return { id: r.id, name: r.name, grade: r.grade, road: !!r.road, wild: !!r.wild, open: !!r.open, w: r.w, moguls: r.moguls, wave: r.wave, walls: r.walls || 0, berm: r.berm || 0, kit: r.kit || (r.grade === 'green' ? 'easy' : 'rolls'), P: P, ys: null, len: P[n - 1][2], i: ri + 1, pts: P.filter(function (p, qq) { return qq % 6 === 0 || qq === n - 1; }).map(function (p) { return [p[0], p[1]]; }), top: [P[0][0], P[0][1]], end: [P[n - 1][0], P[n - 1][1]] };
     });
     function profile(r) { // the height of the center line: the ground as it is now (with the runs before this one already cut), evened out
       var P = r.P, n = P.length, y = [], q, e, f, sum, wt;
       for (q = 0; q < n; q++) y.push(bil(H0, P[q][0], P[q][1]));
       var span = r.wild ? 0 : r.road || r.grade === 'green' ? 16 : r.grade === 'blue' ? 13 : 6, ys = y.slice();
       if (span) for (q = 0; q < n; q++) { sum = 0; wt = 0; for (e = -span; e <= span; e++) { f = 1 - Math.abs(e) / (span + 1); var qi = q + e; sum += f * (qi < 0 ? y[0] + (y[0] - y[1]) * -qi : qi >= n ? y[n - 1] + (y[n - 1] - y[n - 2]) * (qi - n + 1) : y[qi]); wt += f; } ys[q] = sum / wt; }
+      r.crest = [];
+      if (r.wave) { // steep pitches and benches in turn. Where a pitch falls away is a crest: the big features stand there and the pitch is their landing
+        var wl = r.wave[0], LW = P[n - 1][2], cyc = Math.max(1, Math.round((LW - 60) / wl)), wd = (LW - 60) / cyc, off = 0, was = 0;
+        for (q = 1; q < n; q++) {
+          var lw = P[q][2] - 30, ph = lw / wd - Math.floor(lw / wd), on = lw > 0 && lw < LW - 60 ? 1 : 0, local = (ys[Math.max(0, q - 5)] - ys[Math.min(n - 1, q + 5)]) / (5 * (Math.min(n - 1, q + 5) - Math.max(0, q - 5)));
+          var sl = Math.sin(2 * Math.PI * (ph - 0.25)); sl = sl / Math.sqrt(0.25 + sl * sl) * 1.12;   // bench first, then the pitch
+          off -= on * 5 * Math.min(r.wave[1], Math.max(0.02, local - 0.055)) * sl; if (on && ph >= 0.25 && was < 0.25 && lw > 20 && lw < LW - 110) r.crest.push(q); was = ph; y[q] += off;
+        }
+        var drift = off; for (q = 0; q < n; q++) ys[q] += (y[q] - bil(H0, P[q][0], P[q][1])) - drift * q / (n - 1);
+      }
       if (r.road || r.grade === 'green') { // an even grade: never steeper than a green may be, never flat, never uphill
         var gMin = 0.07, y0 = ys[0], yN = ys[n - 1], L = P[n - 1][2]; for (q = 1; q < n; q++) ys[q] = Math.min(ys[q], ys[q - 1] - 5 * Math.min(gMin, 0.8 * Math.max(0.02, (y0 - yN) / L)));
         for (q = n - 2; q >= 0; q--) ys[q] = Math.min(Math.max(ys[q], ys[q + 1] + 5 * 0.045), ys[q + 1] + 5 * 0.235);
@@ -35624,6 +35649,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
           var a = P[Math.max(0, qq - 1)], b = P[Math.min(n - 1, qq + 1)], tx = b[0] - a[0], ts = b[1] - a[1], tl = Math.sqrt(tx * tx + ts * ts) || 1, sd = ((xx - P[qq][0]) * ts - (ss - P[qq][1]) * tx) / tl;
           var cross = (bil(H0, P[qq][0] + ts / tl * 14, P[qq][1] - tx / tl * 14) - bil(H0, P[qq][0] - ts / tl * 14, P[qq][1] + tx / tl * 14)) / 28, keep = r.road ? 0.12 : r.grade === 'green' ? 0.3 : 0.5;
           var want = r.ys[qq] + clamp(cross * keep, -0.16, 0.16) * sd, w = cut * (1 - smooth(r.w - 1, r.w + bl, d));
+          if (r.berm) { var pa = P[Math.max(0, qq - 6)], pc = P[Math.min(n - 1, qq + 6)], pb = P[qq], turn = (pb[0] - pa[0]) * (pc[1] - pb[1]) - (pb[1] - pa[1]) * (pc[0] - pb[0]); want += clamp(-turn / 260, -1, 1) * -r.berm * clamp(sd, -r.w - 3, r.w + 3) * (0.35 + 0.65 * Math.abs(sd) / r.w); }
+          if (r.walls) want += r.walls * smooth(r.w * 0.42, r.w + 5, d) * smooth(0, 60, P[qq][2]) * smooth(0, 80, P[n - 1][2] - P[qq][2]);
           near[o][2] = lerp(H0[oi], want, w);
         }
         if (e < RD[oi]) { RD[oi] = e; if (e < 6) RI[oi] = r.i; var a3 = P[Math.max(0, qq - 2)], b3 = P[Math.min(n - 1, qq + 2)]; LAT[oi] = d * ((xx - P[qq][0]) * (b3[1] - a3[1]) - (ss - P[qq][1]) * (b3[0] - a3[0]) < 0 ? -1 : 1); }   // (LAT: how far to the side of its center line: the grooves of the cat follow the run)
@@ -35722,10 +35749,10 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var fr = frameAt(x, s, dir), back = Math.max(0.5, h * 0.55), R = hw + side;
       return put(fr, -R, R, -L, back, function (u, v) { var m = 1 - smooth(hw, R, Math.abs(u)), t = (v + L) / L; return m * (v <= 0 ? h * t * t : h * (1 - v / back)); }, { type: type || 'kicker', name: name || 'Side Hit', h: h, hw: hw, L: L, drop: h });
     }
-    function sideHit(x, s, dir, h, hw, name) { // on hard groomed snow a hit needs somewhere to land: a long, easy lip, and behind it a low bank that rolls down where riders come in
-      var L = 1.5 + 7.4 * h, R = hw + 1.6, back = 1 + h * 0.6, A = 0.62 * h, L2 = 30, fr = frameAt(x, s, dir);
+    function sideHit(x, s, dir, h, hw, name, easy) { // on hard groomed snow a hit needs somewhere to land: a long, easy lip, and behind it a low bank that rolls down where riders come in
+      var L = 1.5 + (easy ? 9.2 : 7.4) * h, R = hw + 1.6, back = 1 + h * 0.6, A = (easy ? 0.74 : 0.62) * h, L2 = easy ? 46 : 30, fr = frameAt(x, s, dir);
       return put(fr, -R - 2.5, R + 2.5, -L, L2, function (u, v) { var au = Math.abs(u), m = 1 - smooth(hw, R, au), t = (v + L) / L; if (v <= 0) return m * h * t * t;
-        return Math.max(m * h * (1 - v / back), A * (1 - smooth(hw + 0.4, R + 2.5, au)) * smooth(0, 2, v) * (1 - smooth(9, L2, v))); }, { type: 'sidehit', name: name, h: h, hw: hw, L: L, drop: h });
+        return Math.max(m * h * (1 - v / back), A * (1 - smooth(hw + 0.4, R + 2.5, au)) * smooth(0, 2, v) * (1 - smooth(easy ? 14 : 9, L2, v))); }, { type: 'sidehit', name: name, h: h, hw: hw, L: L, drop: h });
     }
     function roller(x, s, dir, A, L1, L2, hw, name) {
       return put(frameAt(x, s, dir), -hw - 5, hw + 5, -L1, L2, function (u, v) { var m = 1 - smooth(hw, hw + 5, Math.abs(u)), t = v < 0 ? (v + L1) / L1 : 1 - v / L2; return m * A * (v < 0 ? t * t * (2.2 - 1.2 * t) : t * t * (3 - 2 * t)); }, { type: 'roll', name: name || 'Roller', h: A, hw: hw, L: L1 });
@@ -35751,28 +35778,65 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function clearOfParks(x, s, pad) { return !parkCore(x, s, pad); }
     var placed = []; // [x, s, r] so features keep their distance
     function free(x, s, r) { for (var a = 0; a < placed.length; a++) if (Math.pow(placed[a][0] - x, 2) + Math.pow(placed[a][1] - s, 2) < Math.pow(placed[a][2] + r, 2)) return false; return true; }
-    pads.forEach(function (p) { placed.push([p[0], p[1], p[2] + 25]); }); placed.push([BASE[0], BASE[1], 210]);
+    pads.forEach(function (p) { placed.push([p[0], p[1], p[2] + 25]); }); placed.push([BASE[0], BASE[1], 135]);
     LIFTS.forEach(function (l) { l.st.forEach(function (q) { placed.push([q[0], q[1], 30]); }); });
+    function towerF(ax, as, bx, bs, q, n) { // where along its span a lift tower stands: moved up to 52 m up or down the line, off the runs and the parks if it can be
+      var L = Math.sqrt(Math.pow(bx - ax, 2) + Math.pow(bs - as, 2)), best = q / n, bv = -1e9, e, f, x, s, v; if (q === 0 || q === n) return q / n;
+      for (e = 0; e <= 13; e++) for (var g = -1; g <= 1; g += 2) { f = q / n + g * e * 4 / L; x = lerp(ax, bx, f); s = lerp(as, bs, f); v = Math.min(4, bil(RD, x, s)) - (parkCore(x, s, 4) ? 20 : 0) - e * 0.05; if (v > bv + 1e-6) { bv = v; best = f; } }
+      return best;
+    }
+    LIFTS.forEach(function (l) { for (var a = 0; a < l.st.length - 1; a++) { var A = l.st[a], B = l.st[a + 1], L = Math.sqrt(Math.pow(B[0] - A[0], 2) + Math.pow(B[1] - A[1], 2)), n = Math.max(2, Math.round(L / (l.kind === 'gondola' ? 150 : 95))); for (var q = 1; q < n; q++) { var tf = towerF(A[0], A[1], B[0], B[1], q, n); placed.push([lerp(A[0], B[0], tf), lerp(A[1], B[1], tf), 5]); placed.push([lerp(A[0], B[0], tf), lerp(A[1], B[1], tf) - 16, 4]); } } });   // (the lift towers, and the snow just above them)
     // where two runs cross or join, nothing is built
-    function crossing(r, q) { for (var a = 0; a < runs.length; a++) { var o = runs[a]; if (o === r) continue; for (var b = 0; b < o.P.length; b += 3) if (Math.pow(o.P[b][0] - q[0], 2) + Math.pow(o.P[b][1] - q[1], 2) < Math.pow(o.w + r.w + 8, 2)) return true; } return false; }
+    function crossing(r, q) { // (two runs that flow the same way for a while are not a crossing: what stands there is shared)
+      for (var a = 0; a < runs.length; a++) { var o = runs[a]; if (o === r) continue; for (var b = 0; b < o.P.length; b += 3) if (Math.pow(o.P[b][0] - q[0], 2) + Math.pow(o.P[b][1] - q[1], 2) < Math.pow((o.w + r.w) * 0.6, 2)) {
+        var o1 = o.P[Math.min(o.P.length - 1, b + 2)], o0 = o.P[Math.max(0, b - 2)], k = r.P.indexOf(q), r1 = r.P[Math.min(r.P.length - 1, k + 2)], r0 = r.P[Math.max(0, k - 2)], ox = o1[0] - o0[0], os = o1[1] - o0[1], rx = r1[0] - r0[0], rs = r1[1] - r0[1];
+        if (ox * rx + os * rs < 0.9 * Math.sqrt((ox * ox + os * os) * (rx * rx + rs * rs)) || b < 12) return true; } }
+      return false; }
+    // (round 20) every kind of run has its own set, laid one after the other down the hill; the big one of each set stands on the crests, where the steep pitch below is its landing
+    function whale(x, s, dir, h, up, down, hw, name) { // a long whaleback along the run: up its nose, off its end or over its side
+      return put(frameAt(x, s, dir), -hw - 7, hw + 7, -up, down, function (u, v) { var a = 1 - smooth(hw, hw + 7, Math.abs(u)); return h * a * (v < 0 ? smooth(-up, -2, v) : 1 - smooth(3, down, v)); }, { type: 'roll', name: name || 'Whaleback', h: h, hw: hw, L: up });
+    }
+    var KITS = {
+      easy: { gap: 34, big: ['whale', 'pair'], small: ['side', 'roll', 'side', 'pair', 'side'] },
+      rolls: { gap: 32, big: ['pair', 'booter', 'whale'], small: ['side', 'rhythm', 'side', 'roll', 'hip'] },
+      booters: { gap: 30, big: ['booter'], small: ['side', 'roll', 'hip', 'side', 'whale'] },
+      cross: { gap: 30, big: ['pair', 'booter'], small: ['rhythm', 'side', 'pair', 'side'] },
+      walls: { gap: 28, big: ['hip', 'booter'], small: ['side', 'side', 'hip', 'roll', 'side'] },
+      steep: { gap: 32, big: ['ledge', 'booter', 'ledge'], small: ['side', 'roll', 'side', 'hip'] },
+      road: { gap: 90, big: ['side'], small: ['side'] }
+    };
     runs.forEach(function (r) {
       if (r.wild) return;
-      var n = r.P.length, q = 14, sideN = 0, step = r.road ? 30 : r.grade === 'green' ? 15 : 12;
-      while (q < n - 14) {
-        var p = r.P[q], a = r.P[q - 2], b = r.P[q + 2], tl = Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2)) || 1, dir = [(b[0] - a[0]) / tl, (b[1] - a[1]) / tl], u = rand();
-        if (!clearOfParks(p[0], p[1], 26) || crossing(r, p)) { q += 4; continue; }
-        var pitch = (r.ys[q - 2] - r.ys[q + 2]) / 20, inMogul = r.moguls && p[1] > r.moguls[0] - 30 && p[1] < r.moguls[1] + 30;
-        if (inMogul) { q += 5; continue; }
-        if (u < 0.36 && !r.road) { // a roller or a pair of them, the whole width
-          var A = (r.grade === 'green' ? 0.7 : 0.95) + 0.45 * rand(), two = rand() < 0.45 ? 2 : 1;
-          for (k = 0; k < two && q + k * 10 < n - 6; k++) { var p2 = r.P[q + k * 10]; roller(p2[0], p2[1], dir, A, r.grade === 'green' ? 11 : 10, r.grade === 'green' ? 9 : 5.5, r.w - 1); placed.push([p2[0], p2[1], 14]); }
-          q += step + (two - 1) * 10 + 3;
-        } else { // a side hit: built on the edge of the run, turned a little back in, a lane wide
-          var sd = (sideN++ & 1) ? 1 : -1, big = rand(), h = (r.grade === 'green' ? 0.8 : 1.1) + (r.grade === 'green' ? 0.5 : 1.0) * big, off = r.w - 2.2, an = -sd * (6 + 10 * rand()) * DEG, ca = Math.cos(an), sa = Math.sin(an);
-          var hx = p[0] + dir[1] * off * sd, hs = p[1] - dir[0] * off * sd, d2 = [dir[0] * ca + dir[1] * sa, dir[1] * ca - dir[0] * sa];
-          if (free(hx, hs, 12) && pitch > 0.07) { sideHit(hx, hs, d2, h, 1.9 + 0.5 * big, HITNAMES[sd < 0 ? 'left' : 'right']); placed.push([hx, hs, 10]); }
-          q += Math.round(step * (r.road ? 0.8 : 0.62));
+      var n = r.P.length, K = KITS[r.road ? 'road' : r.kit], green = r.grade === 'green', q = 8, sideN = 0, bi = r.i, si = r.i * 2, crest = r.crest.slice();
+      function at(c) { var p = r.P[c], a = r.P[Math.max(0, c - 2)], b = r.P[Math.min(n - 1, c + 2)], l = Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2)) || 1; return { p: p, dir: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }; }
+      function aside(o, u) { return [o.p[0] + o.dir[1] * u, o.p[1] - o.dir[0] * u]; }
+      function turned(d, deg) { var c = Math.cos(deg * DEG), e = Math.sin(deg * DEG); return [d[0] * c + d[1] * e, d[1] * c - d[0] * e]; }
+      function build(kind, c) { // -> steps of 5 m it takes, 0 = no room here
+        var o = at(c), sd = (sideN & 1) ? 1 : -1, g, h, z, u = rand(), A, two;
+        if (!clearOfParks(o.p[0], o.p[1], 24) || (r.moguls && o.p[1] > r.moguls[0] - 30 && o.p[1] < r.moguls[1] + 30)) return 0;
+        var pitch = (r.ys[Math.max(0, c - 2)] - r.ys[Math.min(n - 1, c + 2)]) / 20, ahead = (r.ys[c] - r.ys[Math.min(n - 1, c + 7)]) / (5 * (Math.min(n - 1, c + 7) - c) || 1);
+        var fall = Math.min(pitch, ahead), soft = clamp(fall / 0.2, 0.62, 1);   // on a gentle stretch everything is built lower: there is less hill to land on
+        if (kind === 'roll' || kind === 'pair' || kind === 'rhythm') {
+          two = kind === 'roll' ? 1 : kind === 'pair' ? 2 : 4; A = (green ? 0.7 : 0.88) + 0.32 * u; A *= soft; if (two === 4) A *= 0.75; if (c + two * 4 > n - 8 || !free(o.p[0], o.p[1], 9)) return 0;
+          for (g = 0; g < two; g++) { var e = at(c + g * (two === 4 ? 3 : 8)); roller(e.p[0], e.p[1], e.dir, A, two === 4 ? 7.5 : green ? 11 : 10, two === 4 ? 6 : green ? 9 : 5.5, r.w - (r.walls ? 4 : 1), two === 4 ? 'Rhythm Roller' : 'Roller'); placed.push([e.p[0], e.p[1], 8]); }
+          return two === 1 ? 4 : two === 2 ? 12 : 14;
         }
+        if (kind === 'whale') { z = aside(o, sd * r.w * 0.3); if (!free(z[0], z[1], 12) || c > n - 14) return 0; sideN++; h = green ? 1.3 : 1.9 + 0.5 * u; whale(z[0], z[1], o.dir, h, 12 + 5 * h, 12 + 6 * h, 2.2); placed.push([z[0], z[1], 13]); return 8; }
+        if (kind === 'booter') { if (ahead < 0.17) return 0; z = aside(o, sd * r.w * 0.36); if (!free(z[0], z[1], 11) || c > n - 14) return 0; sideN++; h = 1.4 + 0.5 * u; sideHit(z[0], z[1], o.dir, h, 3.4 + u, 'Step-down', true); placed.push([z[0], z[1], 12]); [18, 32, 46].forEach(function (m) { var le = at(Math.min(n - 1, c + Math.round(m / 5))), lz = aside(le, sd * r.w * 0.36); placed.push([lz[0], lz[1], 7]); });   // nothing stands where it lands
+          return 9; }
+        if (kind === 'ledge') { if (ahead < 0.24) return 0; z = aside(o, sd * r.w * 0.45); if (!free(z[0], z[1], 9) || c > n - 14) return 0; sideN++; h = 2.2 + 1.1 * u; cliff(z[0], z[1], o.dir, h, r.w * 0.55 + 4, { name: 'Ledge', up: 14 }); placed.push([z[0], z[1], 12]); return 8; }
+        if (kind === 'hip') { if (green || pitch < 0.1) return 0; z = aside(o, sd * (r.w - 4)); if (!free(z[0], z[1], 11)) return 0; sideN++; h = (1.4 + 0.6 * u) * soft; sideHit(z[0], z[1], turned(o.dir, -sd * (20 + 6 * u)), h, 2.8, 'Hip', true); placed.push([z[0], z[1], 11]); return 7; }
+        if (pitch < 0.07) return 0; z = aside(o, sd * (r.w - (r.walls ? 0.8 : 2.2))); if (!free(z[0], z[1], 9)) return 0; sideN++; h = ((green ? 0.85 : 1.15) + (green ? 0.5 : 0.9) * u) * soft * (r.road ? 0.7 : 1);   // a side hit: built on the edge of the run, turned a little back in, a lane wide
+        sideHit(z[0], z[1], turned(o.dir, -sd * (6 + 10 * rand())), h, 1.9 + 0.5 * u, HITNAMES[sd < 0 ? 'left' : 'right'], true); placed.push([z[0], z[1], 8]); return 6;
+      }
+      // the crests first, then what lies between
+      crest.forEach(function (c) { if (c > 10 && c < n - 12 && !crossing(r, r.P[c])) { var took = build(K.big[bi++ % K.big.length], c) || build('pair', c); } });
+      while (q < n - 12) {
+        var step = Math.max(4, Math.round(K.gap / 5)), got = 0, tr;
+        if (r.crest.some(function (c) { return q > c - 5 && q < c + 7; })) { q += 1; continue; }
+        if (crossing(r, r.P[q])) { q += 3; continue; }
+        for (tr = 0; tr < 3 && !got; tr++) got = build(K.small[(si + tr) % K.small.length], q);
+        if (got) { si += tr; q += Math.max(got, step); } else q += 2;
       }
       if (r.moguls) { // a mogul field over the full width, left ungroomed
         r.P.forEach(function (p, qi) { if (p[1] < r.moguls[0] || p[1] > r.moguls[1] || qi % 6) return; var c = r.P[Math.min(n - 1, qi + 3)], dd = r.P[Math.min(n - 1, qi + 6)], dir2 = [dd[0] - p[0], dd[1] - p[1]], l2 = Math.sqrt(dir2[0] * dir2[0] + dir2[1] * dir2[1]) || 1; dir2 = [dir2[0] / l2, dir2[1] / l2];
@@ -35809,9 +35873,18 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         placed.push([x, s, 8]);
       }
     });
-    for (k = 0; k < 90; k++) { // and scattered over the open high ground
-      var bx = -640 + 1320 * rand(), bs = 300 + 820 * rand(); if (!free(bx, bs, 12) || bil(RD, bx, bs) < 5) { if (!(runIx(bx, bs) && (runs[runIx(bx, bs) - 1].wild || runs[runIx(bx, bs) - 1].open) && free(bx, bs, 14))) continue; }
+    for (k = 0; k < 230; k++) { // and scattered over the open high ground
+      var bx = -640 + 1320 * rand(), bs = 300 + 960 * rand(); if (!free(bx, bs, 12) || bil(RD, bx, bs) < 5) { if (!(runIx(bx, bs) && (runs[runIx(bx, bs) - 1].wild || runs[runIx(bx, bs) - 1].open) && free(bx, bs, 14))) continue; }
       if (rand() < 0.5) boulder(bx, bs, 2.6 + 2.2 * rand(), 1.1 + 1.3 * rand(), 'Pillow', rand() < 0.4); else kicker(bx, bs, null, 1 + 0.8 * rand(), 8, 3.2, 2.4, 'Natural Kicker', 'natural'); placed.push([bx, bs, 11]);
+    }
+    // (round 20) the lower mountain between the runs, and the last face above the village where the runs come together
+    for (k = 0; k < 620; k++) {
+      var lx = -1250 + 2500 * rand(), ls = 1500 + 2560 * rand(); if (!free(lx, ls, 10) || bil(RD, lx, ls) < 6 || !clearOfParks(lx, ls, 26) || slopeAt(lx, ls)[2] < 0.12) continue; var lu = rand();
+      if (lu < 0.45) boulder(lx, ls, 2.6 + 1.8 * rand(), 1 + 1.0 * rand(), 'Pillow'); else if (lu < 0.8) kicker(lx, ls, null, 0.9 + 0.7 * rand(), 7, 2.8, 2.2, 'Natural Kicker', 'natural'); else if (lu < 0.9) windlip(lx, ls, null, 1.2, 15); else cliff(lx, ls, null, 2.4 + 1.4 * rand(), 17, { name: 'Little Cliff', up: 14 }); placed.push([lx, ls, 11]);
+    }
+    for (k = 0; k < 260; k++) {
+      var vx = -560 + 1120 * rand(), vs = 3560 + 480 * rand(); if (!free(vx, vs, 10) || bil(RD, vx, vs) > -4 || !clearOfParks(vx, vs, 26)) continue; var vd = slopeAt(vx, vs, 14), vu = rand(), dv = [vd[0], vd[1]];
+      if (vu < 0.35) roller(vx, vs, dv, 0.9 + 0.4 * rand(), 10, 6, 9); else if (vu < 0.6) whale(vx, vs, dv, 1.6, 20, 22, 2); else sideHit(vx, vs, dv, 1.2 + 0.6 * rand(), 2.6, 'Village Hit'); placed.push([vx, vs, 11]);
     }
     // --- the Gully: a natural halfpipe winding down through the trees beside Cruiser
     var gul = { s0: 2140, s1: 2700, w: 8.5, d: 3.6 }; gul.x = function (s) { return 372 + 15 * Math.sin((s - gul.s0) / 58) + 6 * Math.sin((s - gul.s0) / 23 + 1); };
@@ -35828,7 +35901,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       S.forEach(function (p) { p.y = groundUnder(p.x, p.s); });
       for (a = 0; a < S.length - 1; a++) {
         var A = S[a], B = S[a + 1], L = Math.sqrt(Math.pow(B.x - A.x, 2) + Math.pow(B.s - A.s, 2)), n = Math.max(2, Math.round(L / (tb ? 52 : l.kind === 'gondola' ? 150 : 95))), hT = tb ? 6.2 : l.kind === 'gondola' ? 17 : 12.5, T = [];
-        for (q = 0; q <= n; q++) { var f = q / n, x = lerp(A.x, B.x, f), s = lerp(A.s, B.s, f), g = groundUnder(x, s), end = q === 0 || q === n; T.push({ x: x, s: s, y: g, h: end ? (tb ? 4.2 : 5.4) : hT, end: end }); }
+        for (q = 0; q <= n; q++) { var f = tb ? q / n : towerF(A.x, A.s, B.x, B.s, q, n), x = lerp(A.x, B.x, f), s = lerp(A.s, B.s, f), g = groundUnder(x, s), end = q === 0 || q === n; T.push({ x: x, s: s, y: g, h: end ? (tb ? 4.2 : 5.4) : hT, end: end }); }
         // no span may sag into the ground: raise the towers until the straight line between them clears it
         for (var it = 0; it < 3; it++) for (q = 0; q < n; q++) for (k = 1; k < 8; k++) { var ff = k / 8, t0 = T[q], t1 = T[q + 1], yy = lerp(t0.y + t0.h, t1.y + t1.h, ff), gg = groundUnder(lerp(t0.x, t1.x, ff), lerp(t0.s, t1.s, ff)), need = gg + (tb ? 4.4 : 7.5) - yy; if (need > 0) { if (!t0.end) t0.h += need * 0.6; if (!t1.end) t1.h += need * 0.6; } }
         l.segs.push({ a: A, b: B, len: L, towers: T, s0: l.len }); l.len += L; T.forEach(function (t, ti) { if (a === 0 || ti > 0) l.towers.push(t); });
@@ -35853,8 +35926,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var px = tx + rand() * G2, ps = ts + rand() * G2, w0 = woodAt(px, ps), uu = rand(); if (w0 <= 0) continue;
       var ar = areaAt(px, ps), thick = ar ? Math.pow(G2 / ar.gap, 2) : (Math.abs(px) > 1330 ? 0.62 : 0.5) * w0; if (uu > thick) continue;
       if (parkCore(px, ps, 13) || ps < 4262 && (plaza(px, ps) || Math.pow(px - BASE[0], 2) + Math.pow(ps - BASE[1], 2) < 215 * 215 && Math.abs(px) < 190) || liftNear(px, ps, 8.5)) continue;
+      if (parks.some(function (p) { return Math.abs(px - p.x) < p.hw + 26 && ps > p.s0 - 36 && ps < p.s0 + 6; })) continue;   // (open ground above every gate, where its T-bar lets go)
       if (Math.abs(px - gul.x(ps)) < gul.w + 3 && ps > gul.s0 - 20 && ps < gul.s1 + 20) continue;
-      var L0 = featsAt(px, ps), bad = false; if (L0) for (k = 0; k < L0.length && !bad; k++) { var f0 = L0[k], fr = f0.fr; if (!fr) continue; var au = (px - fr.x) * fr.ds - (ps - fr.s) * fr.dx, av = (px - fr.x) * fr.dx + (ps - fr.s) * fr.ds; if (Math.abs(au) < Math.min(f0.hw + 2.5, 16) && av > -f0.L - 6 && av < 26) bad = true; }
+      var L0 = featsAt(px, ps), bad = false; if (L0) for (k = 0; k < L0.length && !bad; k++) { var f0 = L0[k], fr = f0.fr; if (!fr) continue; var au = (px - fr.x) * fr.ds - (ps - fr.s) * fr.dx, av = (px - fr.x) * fr.dx + (ps - fr.s) * fr.ds; if (Math.abs(au) < Math.min(f0.hw + 3.2, 16) && av > -f0.L - 6 && av < 34) bad = true; }
       if (bad) continue;
       var hgt = (7.5 + 8.5 * rand() * rand() + 2.5 * w0) * lerp(0.55, 1, smooth(480, 1000, ps)), t0 = { x: px, z: -ps, h: hgt, R: 1.25 + hgt * 0.115, r: 0.17 + hgt * 0.011, k: rand() };
       trees.push(t0); var cc = Math.floor((OZ - ps + HALF) / TC) * TNC + Math.floor((px + HALF) / TC); (treeCell[cc] = treeCell[cc] || []).push(t0);
@@ -39779,8 +39853,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     compT -= dt; if (compT <= 0) { compT = 0.5; var ch = comp && comp.active && comp.active() && comp.hud ? comp.hud() : null; setText('compTag', ch ? ch.title + (ch.toBeat ? '  ·  ' + ch.toBeat : '') : ''); setCls('compTag', 'show', !!ch); pushBoard(false); }
     // the wind-up: how much torque is stored, and what the stick would throw with it
     var crouching = run && (mode === 'ground' || mode === 'rail') && h.crouch > 0.05;
+    if (hudCache.ring !== crouching) { hudCache.ring = crouching; $('windRing').classList.toggle('on', crouching); }
     if (slot('gWind', crouching, dt, 0.12, 0.45, 0.45)) {
-      var wb = Math.round(h.wind * 50) / 50; if (hudCache.wind !== wb) { hudCache.wind = wb; $('windBar').style.transform = 'scaleX(' + wb + ')'; }
+      var wb = Math.round(h.wind * 50) / 50; if (hudCache.wind !== wb) { hudCache.wind = wb; $('windBar').style.transform = 'scaleX(' + wb + ')'; $('windRing').style.setProperty('--w', wb); }
       if (crouching) setText('setName', h.setName ? h.setName : 'Wind-up');
       var stepN = Math.floor((h.torque || 0) / 180); if (crouching && stepN !== lastSet) { if (lastSet !== '' && stepN > lastSet) tick(500 + 40 * stepN); lastSet = stepN; }
     }
