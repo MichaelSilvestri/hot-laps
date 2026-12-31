@@ -132,6 +132,10 @@ body.portrait.touch.lefty .gauge { left: auto; right: calc(12px + var(--sr)); }
 body.portrait.touch #gLow { width: 190px; top: calc(min(70%, calc(100% - 166px * var(--bs) - 72px - var(--sb))) + 64px); }
 /* (round 20) the wind-up never lies over the rider: with thumbs it is a ring round the Jump button, and what the stick would throw is named above Grab; with keys the bar stands to the right of the rider */
 #gWind { left: calc(50% + 130px); margin-left: 0; width: 180px; }
+/* (round 23) nor does the speed bar: in landscape it stands beside him, between the stick and the skis (left-handed: mirrored); with keys it stands left of him, across from the wind-up */
+#gLow { left: auto; right: calc(50% + 130px); margin-left: 0; }
+body.touch:not(.portrait) #gLow { right: calc(50% + 50px); width: 160px; } body.touch.lefty:not(.portrait) #gLow { right: auto; left: calc(50% + 50px); }
+body.portrait.touch #gLow { left: calc(12px + var(--sl)); right: auto; } body.portrait.touch.lefty #gLow { left: auto; right: calc(12px + var(--sr)); }
 body.touch #gWind, body.portrait.touch #gWind { left: auto; right: calc(16px + var(--sr)); top: auto; bottom: calc(204px * var(--bs) + var(--sb)); width: 180px; height: 26px; }
 body.portrait.touch #gWind { bottom: calc(222px * var(--bs) + var(--sb)); }
 body.touch #gWind .bar { display: none; } body.touch #gWind small { top: auto; bottom: 4px; font-size: 13px; text-align: right; }
@@ -409,6 +413,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       <div class="setrow"><span class="lbl">Sound</span><div class="seg" data-set="sound"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow" id="rowHaptics"><span class="lbl">Vibration</span><div class="seg" data-set="haptics"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Trail guide</span><div class="seg" data-set="trail"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+      <div class="setrow"><span class="lbl">Crew</span><div class="seg" data-set="crew"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Coaching hints</span><div class="seg" data-set="hints"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Camera auto zoom</span><div class="seg" data-set="zoom"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Graphics</span><div class="seg" data-set="quality"><button data-v="auto">Auto</button><button data-v="high">High</button><button data-v="low">Low</button></div></div>
@@ -5200,7 +5205,6 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   function lerp(a, b, t) { return a + (b - a) * t; }
 
   // ------------------------------------------------------------- tuning
-  var H_STEP = 1 / 120;
   var TURN_G = 9.2;          // lateral acceleration a hard carve can hold (m/s^2, a little under 1 g)
   var TURN_R = 6.5;          // tightest carved radius at low speed (m)
   var CROUCH_STEER = 0.6;    // steering authority while crouched for the pop: the skier can still carve up the takeoff, but loaded legs turn less
@@ -5611,7 +5615,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   PARK.execOf = execOf;
 
   // ------------------------------------------------------------- simulation
+  // opts.lite (round 23): for a rider who is only looked at (the crew): one step per 1/60 s, and a shorter, rarer look ahead for the next lip. The player's sim never uses it.
   PARK.createSim = function (C, opts) {
+    var LITE = !!(opts && opts.lite), H_STEP = LITE ? 1 / 60 : 1 / 120, LOOK_T = LITE ? 1.2 : 3.4, LOOK_H = LITE ? 1 / 30 : 1 / 60; if (C.focusPark) C.focusPark(null);   // (a sim made while the course's lists are at a park, the pipe above all, took that park for the whole hill)
     // snow under the skis: groomed corduroy, deep powder or a packed track (see PARK.SNOW); deep snow takes a harder landing
     var DIN = 9; // binding release setting (gear.skis.din, 4 to 16): the load a binding holds scales with it
     var HND = { spin: 1, float: 1, butter: 1, steer: 1, stable: 1, twin: 1 }, POLES = true; // ski handling and whether poles are carried (setGear)
@@ -5859,8 +5865,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     // what happens if the skier keeps riding straight and pops at the next lip
     function predictApproach() {
       var b = { pos: st.pos.slice(), vel: st.vel.slice(), heading: st.heading, sw: st.sw, N: st.N, pivotT: 0, pivotDir: 1, steerS: 0, omega: 0, latA: 0, ext: st.ext || 0, noAbsorb: st.noAbsorb };
-      var t = 0, dt = 1 / 60, lip = false;
-      if (M.len(b.vel) > 1.5) while (t < 3.4) {
+      var t = 0, dt = LOOK_H, lip = false;
+      if (M.len(b.vel) > 1.5) while (t < LOOK_T) {
         if (!groundPhys(b, 0, 0, 0, 0, dt)) {
           // left the snow: a real lip, or just a bump or the shoulder of a feature?
           var hop = predictFlight(M.addScaled(b.pos, [0, 1, 0], LEG), b.vel, 0.4);
@@ -7009,7 +7015,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (out !== 'crash' && (ach.tw > 0 || ach.n > 0) && ach.sg !== 0 && !ach.side) st.dirs[(a.from.sw ? 'sw' : '') + (ach.sg > 0 ? 'L' : 'R')] = 1;
       return withCallout({ kind: 'air', name: name + (gr.names.length ? ' ' + gr.names.join(' to ') : ''), points: r5(d * ex), diff: Math.round(d), exec: Math.round(ex * 1000) / 1000,
         stomped: stomped, style: sty.style, styleParts: sty.parts, tags: sty.tags, jump: a.from.jumpId, perfectPop: a.perfect, carved: a.carved, total: total, flips: ach.n, grabs: gr.names,
-        sw: a.from.sw, dir: ach.sg, tweak: gr.names.length ? Math.round(a.tweakMax * 100) / 100 : 0, layout: !!ach.layout });
+        call: (a.butter && total >= 180 ? 'Butter ' : '') + nameAir({ sw: a.from.sw, n: ach.n, tw: ach.tw, theta: ach.theta, front: ach.front, side: ach.side, sg: ach.sg, layout: ach.layout }), gids: gr.names.length ? a.grabs.map(function (g) { return g.id; }) : [],   // (round 23: what it is on skis or a board alike, for the crew)
+        sw: a.from.sw, dir: ach.sg, sport: BRD ? 'board' : 'ski', tweak: gr.names.length ? Math.round(a.tweakMax * 100) / 100 : 0, layout: !!ach.layout });
     }
     // ---- rails and boxes
     // Difficulty of the feature itself (cached on the rail): length, height above the snow, kinks, a rainbow arch, a gap onto it, a cannon (kicking up at the end),
@@ -7753,6 +7760,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       return o;
     }
     function respawn() {
+      if (LITE) { st.lost = true; return; }   // (the crew: he is never moved where he can be seen; crew.js puts him back)
       var fell = !!st.crash, sAt = fell ? st.crash.s0 : -st.pos[2], s = sAt + 6, cp = null, i;
       st.getup = 0; st.getupHold = false; // (stood back up, not getting up)
       st.crash = null; st.steerS = 0; st.pivotT = 0; st.rec = null; st.compress = 0; st.sketch = 0; st.stuckT = 0; st.approach = null; st.apprTimer = 0; st.wind = 0; st.crouch = 0; st.crouchT = 0; st.jumpWas = false;
@@ -8659,7 +8667,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       }
       if (PP && !done && pipeZone(st.pos)) { pipeEnter(); return; } // anywhere on the snow inside the pipe, to the real end of its walls
       st.apprTimer -= h;
-      if (st.apprTimer <= 0) { st.apprTimer = crouching ? 0.1 : 0.2; st.approach = done ? null : predictApproach(); }
+      if (st.apprTimer <= 0) { st.apprTimer = LITE ? 0.3 : crouching ? 0.1 : 0.2; st.approach = done ? null : predictApproach(); }
       // stalled somewhere on the course: move on to the next section. (v8: standing still on the Brake is a choice, not a stall; and a rider held in a hole of
       // the snow, rocking about at walking pace without getting anywhere, is as stuck as one standing still.)
       var trapM = st.trapAt ? Math.abs(st.pos[0] - st.trapAt[0]) + Math.abs(st.pos[2] - st.trapAt[1]) : 9;
@@ -11199,6 +11207,13 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var pv = c01(p.pivot) * (1 - claim) * (1 - tow), pvPh = num(p.pivotPh), pvLoad = pvPh < 0.3 ? Math.sin(Math.PI * pvPh / 0.3) : pvPh > 0.75 ? Math.sin(Math.PI * (pvPh - 0.75) / 0.25) * 0.7 : 0;
       var pvAir = pvPh > 0.3 && pvPh < 0.75 ? Math.sin(Math.PI * (pvPh - 0.3) / 0.45) : 0, pvDir = p.pivotDir < 0 ? -1 : 1;
       if (pv > 0) { yP -= (0.14 * pvLoad + 0.10 * pvAir) * pv; pelPitch += (16 * pvLoad + 10 * pvAir) * pv; chPitch += (18 * pvLoad + 8 * pvAir) * pv; wY += 22 * pvDir * k * (pvAir + 0.5 * pvLoad) * pv; }
+      // (round 23) seated on a chair (pose.sit): facing the way the lift goes, thighs level, the front foot in its binding with the nose of the board a little out to its own side, the back foot free beside it
+      var sitB = c01(p.sit);
+      if (sitB > 0) {
+        yP = mix(yP, 0.50, sitB); fP = mix(fP, 0, sitB); nP = mix(nP, -0.40 * dir, sitB); pelPitch = mix(pelPitch, -4, sitB); chPitch = mix(chPitch, 4, sitB); openH = mix(openH, 88 * dir, sitB); openC = mix(openC, 86 * dir, sitB); headOpen = mix(headOpen, 88 * dir, sitB); wY = rollP = rollC = 0; rdy *= 1 - sitB; bang *= 1 - sitB;
+        var syw = 24 * k * sitB; setQ(bdQa, syw, 0, 0); bdP.set(-k * 0.12 * sitB, 0, -BD.fz[BD.fi] * Math.cos(syw * DEG) * sitB); bdP.x -= BD.fz[BD.fi] * Math.sin(syw * DEG) * sitB; boardPut(o, bdP, bdQa);
+        BD.free = sitB; BD.freeX = k * 0.25; BD.freeZ = BD.fz[BD.fi] + 0.03; BD.freeY = 0.04; BD.freePsi = -syw * DEG;
+      }
       bdBodyQ(o, yP, fP, nP, A4(bdPel, openH, pelPitch, rollP, wY * 0.35 + lead * 0.4), A4(bdCh, openC, chPitch, rollC, wY + lead),
         A4(bdHd, headOpen, 6 + 14 * crouch + 8 * low + 10 * bang * 0 - 6 * rdy, 0, wY * 0.3 + lead * 1.3 + 8 * drift * rdy));
 
@@ -11225,6 +11240,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         for (i = 0; i < 2; i++) { tmpV2.copy(TP.shoulder[i]).add(rpt(tmpV, 0.28, pvDir * k * 0.12 + (i === fi ? 0.12 : -0.10), -0.42 + 0.18 * pvAir - 0.06 * pvLoad)); o.hand[i].lerp(tmpV2, pv); }
       }
       if (tow > 0) { for (i = 0; i < 2; i++) { tmpV2.copy(o.pel).add(rpt(tmpV, 0.10, 0.36 + 0.03 * i, 0.16)); o.hand[i].lerp(tmpV2, tow); } }
+      if (sitB > 0) for (i = 0; i < 2; i++) { tmpV2.copy(o.pel).add(tmpV.set(i ? 0.15 : -0.15, 0.13, -0.27)); o.hand[i].lerp(tmpV2, sitB); }   // (round 23: hands on the thighs)
       if (claim > 0) { for (i = 0; i < 2; i++) { tmpV2.copy(TP.shoulder[i]).add(rpt(tmpV, 0.06, (i === fi ? 0.16 : -0.16), 0.50)); o.hand[i].lerp(tmpV2, claim); } }
       // a skid or the stop at the bottom: board and rider thrown across together, on the uphill edge
       // (second pass) at the stop at the bottom the root turns too (28 degrees, then the other 62 as the speed runs out): the rig's share is what is left,
@@ -13231,7 +13247,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var B = {}, order = ['jacket', 'pants', 'helmet', 'lens', 'ski'], i, k, b, g, ranges, r;
       for (k = 0; k < order.length; k++) B[order[k]] = { pos: [], nor: [], uv: [], col: [], si: [], sw: [] };
       for (i = 0; i < lodBones.length; i++) {
-        b = lodBones[i]; g = b.userData.geo; if (!g) continue;
+        b = lodBones[i]; g = b.userData.geo; if (!g || (gear.discipline === 'snowboard' ? /^(ski|pole|boot)[LR]$/ : /^(sbBoot[LR]|board)$/).test(b.name)) continue;   // (round 23: what the other discipline wears is left out: folded away it was still drawn, 2,200 triangles on a snowboarder; a change of gear builds again)
         var n = g.attributes.position.count, s0 = g.drawRange.start, c0 = Math.min(g.drawRange.count, n - s0);
         ranges = g.groups.length ? g.groups.map(function (gr) { return [gr.start, gr.count, gr.materialIndex]; }) : [[s0, c0, 0]];
         var P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv.array, C = g.attributes.color.array;
@@ -14163,7 +14179,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         for (k = 0; k < allTex.length; k++) allTex[k].dispose();
         if (bib) bib.geom.dispose();
         nrmJ.dispose(); nrmP.dispose();
-        if (lodMeshes) for (k in lodMeshes) if (lodMeshes.hasOwnProperty(k)) lodMeshes[k].geometry.dispose();
+        if (lodMeshes) for (k in lodMeshes) if (lodMeshes.hasOwnProperty(k)) { lodMeshes[k].geometry.dispose(); if (lodMeshes[k].skeleton) lodMeshes[k].skeleton.dispose(); }   // (round 23: the bones are a texture too)
       }
     };
     syncDims(); countStats();
@@ -30001,8 +30017,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       '    fl = 1.0 - 0.18 * g;',    // its sides keep some of a low sun off its floor,
       '    blue = 0.75 * g;',        // and the light that comes up through the snow into it is blue
       '  } else {',   // wind board: two grooves 0.34 m apart, a few centimeters deep
-      '    float g = abs(ax - 0.17), gw = 1.0 - smoothstep(0.035, 0.065, g);',
-      '    slope = sign(ax - 0.17) * sx * gw * 0.9;',
+      '    float bd = step(0.25, hw), c = 0.17 * (1.0 - bd), g = abs(ax - c) * (1.0 - 0.45 * bd), gw = 1.0 - smoothstep(0.035, 0.065, g);',
+      '    slope = (ax >= c ? 1.0 : -1.0) * sx * gw * 0.9;',
       '    cav = 1.0 - 0.10 * gw; blue = 0.3 * gw;',
       '  }',
       '  vec3 alb = vec3(0.90, 0.925, 0.96);',
@@ -30297,18 +30313,19 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       return v;
     }
     function upload(attr, size, from, to) { attr.updateRange.offset = from * size; attr.updateRange.count = (to - from) * size; attr.needsUpdate = true; }
-    function trackR(X, Z, dX, dZ, on, depth) {
+    function trackR(X, Z, dX, dZ, on, depth, board) {
       if (!on) { tLast = null; return; }
-      var q0 = tLast, q1 = trackSeg(tLast, 1.1, X, Z, dX, dZ, depth); if (q1 === q0) return;
+      var q0 = tLast, q1 = trackSeg(tLast, 1.1, X, Z, dX, dZ, depth, board); if (q1 === q0) return;
       if (!trackLog.length || !q0 || !tLinked || Math.pow(X - trackLog[trackLog.length - 1][0], 2) + Math.pow(Z - trackLog[trackLog.length - 1][1], 2) > 12 * 12) trackLog.push([X, Z, q0 && tLinked ? 1 : 0]);
       tLast = q1;
     }
-    function guestTrack(st, X, Z, dX, dZ, on, depth) { st.last = on ? trackSeg(st.last || null, 2.4, X, Z, dX, dZ, depth) : null; }
+    function guestTrack(st, X, Z, dX, dZ, on, depth, board) { st.last = on ? trackSeg(st.last || null, st.step || 2.4, X, Z, dX, dZ, depth, board) : null; }
+    function guest(st, x, z, yaw, on, depth, board) { if (!on) { st.last = null; return; } view.toRange(x, 0, z, tR); view.dirToRange(-Math.sin(yaw), 0, -Math.cos(yaw), tD); guestTrack(st, tR[0], tR[2], tD[0], tD[2], on, depth, board); }   // (round 23: the same in scene coordinates, for the crew)
     function snowOn(k) { if (tN || tFull) fallenU.value += k; }
     // The buffer is a ring (r18: a day in the open can lay down more than it holds): when it is full the oldest tracks make room. The vertices have a margin
     // over the quads, so a quad is always gone before its corners are reused.
     var tLinked = false;
-    function trackSeg(tLast, step, X, Z, dX, dZ, depth) { // the next point after tLast (null: a new track); returns the new last point, or tLast if it is too close yet
+    function trackSeg(tLast, step, X, Z, dX, dZ, depth, board) { // the next point after tLast (null: a new track); returns the new last point, or tLast if it is too close yet
       if (tLast) { var mx = X - tLast.X, mz = Z - tLast.Z, md = mx * mx + mz * mz; if (md < step * step) return tLast; if (md > 30 * 30) tLast = null; }
       tLinked = !!tLast;
       if (tN >= NT) { tN = 0; tFull = true; tUp = 0; }
@@ -30321,7 +30338,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         ax -= an * n[0]; az -= an * n[2]; var al = Math.sqrt(ax * ax + ay * ay + az * az) || 1; ax /= al; ay /= al; az /= al;
         var sn = depth === undefined || depth === null ? (R.snowAt ? R.snowAt(X, Z) : null) : null, d = sn ? (sn.depth || 0) * 0.35 : +depth || 0;
         var soft = sn ? (sn.depth || 0) >= 0.2 : d >= 0.12 || (R.snowAt && (R.snowAt(X, Z).depth || 0) >= 0.2 && d >= 0.05);
-        var hw = soft ? 0.24 + 0.34 * Math.min(Math.max(d, 0.1), 0.6) + 0.40 * skid : -0.2;
+        var hw = soft ? 0.24 + 0.34 * Math.min(Math.max(d, 0.1), 0.6) + 0.40 * skid : board ? -0.3 : -0.2;   // (round 23: a snowboard leaves one groove, not two)
         var v0 = tLast.v; if (v0 < 0) v0 = tPair(tLast, ax, ay, az, tLast.n ? tLast.n[0] : n[0], tLast.n ? tLast.n[1] : n[1], tLast.n ? tLast.n[2] : n[2], hw);
         var v1 = tPair(cur, ax, ay, az, n[0], n[1], n[2], hw); cur.v = v1; cur.n = n;
         if (tLast.v >= 0) { var o2 = tLast.v * 4; tAux[o2] = tAux[o2 + 4] = (tAux[o2] + ax) * 0.5; tAux[o2 + 1] = tAux[o2 + 5] = (tAux[o2 + 1] + ay) * 0.5; tAux[o2 + 2] = tAux[o2 + 6] = (tAux[o2 + 2] + az) * 0.5; tNrm[o2 + 3] = tNrm[o2 + 7] = hw; }   // (the shared pair takes the mean of its two directions)
@@ -30331,8 +30348,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       }
       return cur;
     }
-    function track(x, z, yaw, on, depth) { // scene coordinates; yaw 0 = skis toward -z; depth (m, optional) = how deep the skis ride (the page's sim.hud().sink)
-      view.toRange(x, 0, z, tR); view.dirToRange(-Math.sin(yaw || 0), 0, -Math.cos(yaw || 0), tD); trackR(tR[0], tR[2], tD[0], tD[2], on, depth);
+    function track(x, z, yaw, on, depth, kind) { // scene coordinates; yaw 0 = skis toward -z; depth (m, optional) = how deep the skis ride (the page's sim.hud().sink)
+      view.toRange(x, 0, z, tR); view.dirToRange(-Math.sin(yaw || 0), 0, -Math.cos(yaw || 0), tD); trackR(tR[0], tR[2], tD[0], tD[2], on, depth, kind === 'board');
     }
 
     // ---------------------------------------------------------------- what stands on the snow
@@ -30687,7 +30704,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
 
     view.hooks.push(function (dt) { stepParticles(dt); shipShadow(); });
     view.ship = ship; view.setShip = setShip; view.hideShip = function () { shipS.on = false; ship.group.visible = false; shShip.mesh.visible = false; };
-    view.shadow = shadow; view.spray = spray; view.sprayR = sprayR; view.burst = burst; view.track = track; view.trackR = trackR; view.guestTrack = guestTrack; view.snowOn = snowOn; view.propMaterial = propMaterial; view.wash = wash; view.sluff = sluff; view.ring = ring; view.props = props; view.setWind = setWind;
+    view.shadow = shadow; view.spray = spray; view.sprayR = sprayR; view.burst = burst; view.track = track; view.trackR = trackR; view.guestTrack = guestTrack; view.guest = guest; view.snowOn = snowOn; view.propMaterial = propMaterial; view.wash = wash; view.sluff = sluff; view.ring = ring; view.props = props; view.setWind = setWind;
     view.trackLog = trackLog; view.breakTrack = function () { tLast = null; }; view.fxStats = function () { return { particles: alive, trackSegs: tFull ? NT : tN, trackVerts: tV, sluffs: sluffs.length }; };
     view.hideRiderShadow = function () { shSkier.mesh.visible = false; };
     // the page's `world` while a face is skied (and behind its menus): same calls as PARK.createWorld's result
@@ -35964,8 +35981,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       for (a = 0; a < L.length; a++) if (L[a].rock && x > L[a].x0 && x < L[a].x1 && s > L[a].s0 && s < L[a].s1) { q = L[a].rock(x, s); if (q > v) v = q; }
       return v;
     }
-    function snowAt(x, s) {
-      var p = parkNear(x, s); if (p && parkK(p, x, s) > 0.5) return p.course.snowAt ? p.course.snowAt(x - p.x, s - p.s) : SNOW.groomed;
+    function snowAt(x, s) { // (round 23: PHYS.zone back to its default first: in the pipe nobody sets it, and it was left over from whoever rode a kicker's in-run last)
+      var p = parkNear(x, s); if (PARK.PHYS) PARK.PHYS.zone = 1; if (p && parkK(p, x, s) > 0.5) return p.course.snowAt ? p.course.snowAt(x - p.x, s - p.s) : SNOW.groomed;
       if (groomAt(x, s) > 0.5) return SNOW.groomed;
       var l = loadAt(x, s); return l > 0.95 ? SNOW.deep : l < -0.15 ? SNOW.windpack : SNOW.powder;
     }
@@ -36273,14 +36290,14 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     C.H = H; C.normal = normal; C.snowAt = snowAt; C.rockAt = function (x, s) { return rockS(x, s) > 0.5 ? 1 : 0; };
     // (round 21) the way on from here, for a rider who lets go of the stick: C.guide(mem, x, s, dx, ds, v) -> { run, q, off, x, s } or null. mem keeps the run the rider is on, so where two meet
     // it carries on down the same one; a new run is taken when the rider has left the old one, the one that goes his way first. (x, s) is a point on the run's line ahead of him.
+    var gBest = 0, gBd = 0; function gNear(o, x, s, from, to) { var q, d, a, b, bd = 1e9; gBest = 0; for (q = from; q <= to; q++) { a = o.P[q][0] - x; b = o.P[q][1] - s; d = a * a + b * b; if (d < bd) { bd = d; gBest = q; } } gBd = Math.sqrt(bd); return gBest; }   // (round 23: outside the guide: no function made at every call)
     C.guide = function (mem, x, s, dx, ds, v, far) { // far: how many meters off its edge a run still calls the rider back
       var a, q, r = mem.run, old = null, oq = 0, ob = 0, best, bd, d, P, lo, hi;
-      function near(o, from, to) { bd = 1e9; best = 0; for (q = from; q <= to; q++) { d = Math.pow(o.P[q][0] - x, 2) + Math.pow(o.P[q][1] - s, 2); if (d < bd) { bd = d; best = q; } } bd = Math.sqrt(bd); return best; }
-      if (r) { lo = Math.max(0, mem.q - 8); hi = Math.min(r.P.length - 1, mem.q + 14); mem.q = near(r, lo, hi); if (mem.q >= r.P.length - 3 || bd > r.w + (far || 7) ) r = mem.run = null; else if (bd > r.w + 7 && bil(RD, x, s) < 0) { old = r; oq = mem.q; ob = bd; r = null; } }   // (on another run now: that one if it goes his way, else still the old one)
+      if (r) { lo = Math.max(0, mem.q - 8); hi = Math.min(r.P.length - 1, mem.q + 14); mem.q = best = gNear(r, x, s, lo, hi); bd = gBd; if (mem.q >= r.P.length - 3 || bd > r.w + (far || 7) ) r = mem.run = null; else if (bd > r.w + 7 && bil(RD, x, s) < 0) { old = r; oq = mem.q; ob = bd; r = null; } }   // (on another run now: that one if it goes his way, else still the old one)
       if (!r) {
         if (bil(RD, x, s) > 2) return null; var top = 0.2, n = mem.was, bq = 0;
-        for (a = 0; a < runs.length; a++) { P = runs[a].P; if (x < runs[a].box[0] || x > runs[a].box[1] || s < runs[a].box[2] || s > runs[a].box[3]) continue; near(runs[a], 0, P.length - 1); if (bd > runs[a].w + 3 || best >= P.length - 6) continue; var e = P[Math.min(P.length - 1, best + 3)], b0 = P[Math.max(0, best - 1)], l = Math.sqrt(Math.pow(e[0] - b0[0], 2) + Math.pow(e[1] - b0[1], 2)) || 1, c = ((e[0] - b0[0]) * dx + (e[1] - b0[1]) * ds) / l - 0.3 * bd / runs[a].w - (runs[a].road ? 0.1 : 0); if (c > top) { top = c; r = runs[a]; bq = best; } }
-        if (!r && old) { r = old; bq = oq; } if (!r) return null; mem.run = r; mem.q = bq; near(r, bq, bq);
+        for (a = 0; a < runs.length; a++) { P = runs[a].P; if (x < runs[a].box[0] || x > runs[a].box[1] || s < runs[a].box[2] || s > runs[a].box[3]) continue; best = gNear(runs[a], x, s, 0, P.length - 1); bd = gBd; if (bd > runs[a].w + 3 || best >= P.length - 6) continue; var e = P[Math.min(P.length - 1, best + 3)], b0 = P[Math.max(0, best - 1)], l = Math.sqrt(Math.pow(e[0] - b0[0], 2) + Math.pow(e[1] - b0[1], 2)) || 1, c = ((e[0] - b0[0]) * dx + (e[1] - b0[1]) * ds) / l - 0.3 * bd / runs[a].w - (runs[a].road ? 0.1 : 0); if (c > top) { top = c; r = runs[a]; bq = best; } }
+        if (!r && old) { r = old; bq = oq; } if (!r) return null; mem.run = r; mem.q = bq; best = gNear(r, x, s, bq, bq); bd = gBd;
       }
       P = r.P; var k = Math.min(P.length - 1, mem.q + Math.max(3, Math.round((9 + v * 0.95) / 5)));
       return { run: r, q: mem.q, off: bd, x: P[k][0], s: P[k][1] };
@@ -36288,7 +36305,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     C.groomAt = groomAt; C.runAt = runAt; C.respawnPark = respawnPark;
     C.parkAt = function (x, s) { var p = parkNear(x, s); return p && Math.abs(x - p.x) < p.edge + 2 && s > p.s0 + 1 && s < p.s1 - 1 ? p : null; };
     C.focus = function (x, s) {
-      var p = C.parkAt(x, s); if (p === C.park) return p; C.park = p; var T = p ? p.T : null;
+      return C.focusPark(C.parkAt(x, s)); };
+    C.focusPark = function (p) { // (round 23) point the lists at one park (or none): the crew's own sims take turns on this course with the player's
+      if (p === C.park) return p; C.park = p || null; var T = p ? p.T : null;
       C.jumps = T ? T.jumps : EMPTY; C.rails = T ? T.rails : EMPTY; C.sideHits = T ? T.sideHits : EMPTY; C.jibs = T ? T.jibs : EMPTY; C.checkpoints = T ? T.checkpoints : EMPTY; C.pipe = p && p.pipe ? p.pipe : null;
       return p;
     };
@@ -36724,7 +36743,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         q.im.count = k; q.im2.count = k2; [q.im, q.im2].forEach(function (m) { m.instanceMatrix.needsUpdate = true; m.instanceMatrix.updateRange.offset = 0; m.instanceMatrix.updateRange.count = m.count * 16; }); tN += k * q.tri + k2 * q.tri2;
       }
     }
-    var api = { onCarrier: null, update: update, at: function (l, d, side, o) { rope(L[l.id], d, side === undefined ? 1 : side, o); o.gy = C.H(o.x, o.z); return o; }, length: function (l) { return L[l.id].len; }, kind: function (l) { return L[l.id].K; },
+    var api = { onCarrier: null, update: update, at: function (l, d, side, o) { rope(L[l.id], d, side === undefined ? 1 : side, o); o.gy = C.H(o.x, o.z); return o; }, length: function (l) { return L[l.id].len; }, gap: function (l) { return L[l.id].gap; }, kind: function (l) { return L[l.id].K; },
       start: function (l, d) { var q = L[l.id], ph = ((q.run + q.base) % q.gap + q.gap) % q.gap; q.base += ((d - ph) % q.gap + q.gap) % q.gap; q.mine = true; q.run0 = q.run; }, speed: function (l, v) { var q = L[l.id]; q.v = v; if (v === null) q.mine = null; }, move: function (l) { return L[l.id].run - L[l.id].run0; },
       tris: function () { return Math.round(tN + fixN); }, dispose: function () { meshes.forEach(function (m) { view.rangeG.remove(m); m.geometry.dispose(); if (m.dispose) m.dispose(); }); solid.dispose(); ropes.material.dispose(); } };
     return api;
@@ -36759,6 +36778,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   var JAC = [[0.13, 0.14, 0.16], [0.16, 0.22, 0.34], [0.30, 0.33, 0.24], [0.66, 0.60, 0.48], [0.62, 0.17, 0.13], [0.82, 0.52, 0.14], [0.14, 0.40, 0.44], [0.80, 0.80, 0.78], [0.36, 0.20, 0.34], [0.22, 0.42, 0.62], [0.48, 0.50, 0.52], [0.76, 0.34, 0.22], [0.24, 0.36, 0.26], [0.86, 0.72, 0.30]];
   var PAN = [[0.12, 0.13, 0.14], [0.18, 0.19, 0.21], [0.40, 0.36, 0.28], [0.17, 0.21, 0.30], [0.30, 0.31, 0.24], [0.62, 0.60, 0.55], [0.44, 0.14, 0.12]], HEL = [[0.10, 0.10, 0.11], [0.10, 0.10, 0.11], [0.84, 0.84, 0.82], [0.30, 0.32, 0.35], [0.58, 0.14, 0.11], [0.16, 0.24, 0.38]], SKI = [[0.80, 0.78, 0.72], [0.15, 0.16, 0.18], [0.62, 0.16, 0.12], [0.16, 0.36, 0.56], [0.78, 0.60, 0.16], [0.20, 0.44, 0.36]];
 
+  // (round 23) with the crew on the hill nobody else wears what could be taken for them: the teal, the amber, the yellow and the plum are swapped for quiet ones
+  var JACQ = JAC.slice(); JACQ[5] = [0.42, 0.33, 0.26]; JACQ[6] = [0.27, 0.31, 0.34]; JACQ[8] = [0.27, 0.24, 0.27]; JACQ[13] = [0.60, 0.58, 0.53];
   PARK.createPeople = function (THREE, C, view, lifts, LOW) {
     var OZ = C.view.oz, MT = C.mountain, GFX = PARK.MTNGFX, NEARSIM = LOW ? 150 : 250, HI = LOW ? 9 : 22, HID = LOW ? 34 : 58, LOCAP = LOW ? 60 : 170, FARD = LOW ? 340 : 480, seed = 991; function rnd() { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) / 16777216; }
     // ---------------------------------------------------------------- the paths: the runs, and a lane or two down every park
@@ -36835,7 +36856,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     var J = {}; ['hip', 'hL', 'hR', 'kn', 'an', 'sh', 'sL', 'el', 'hd', 'hn', 'tU', 'tF', 'tR', 'd', 'sF', 'sR', 'sU', 'tip', 'bF', 'bR'].forEach(function (n) { J[n] = [0, 0, 0]; });
     // px: x, y, z on the snow (the seat, for one who sits), yaw, pitch of the skis, lean into the turn, crouch 0..1, swing of the arms, mode: 0 riding, 1 standing, 2 seated, 3 down
     function figure(x, y, z, yaw, pitch, lean, crouch, swing, mode, board, look, size, foot) {
-      var ja = JAC[look % JAC.length], pa = PAN[(look >> 4) % PAN.length], he = HEL[(look >> 7) % HEL.length], sk = SKI[(look >> 3) % SKI.length], sd, k9 = size, cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw); org[0] = x; org[1] = y; org[2] = z;
+      var ja = (api.crew ? JACQ : JAC)[look % JAC.length], pa = PAN[(look >> 4) % PAN.length], he = HEL[(look >> 7) % HEL.length], sk = SKI[(look >> 3) % SKI.length], sd, k9 = size, cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw); org[0] = x; org[1] = y; org[2] = z;
       F[0] = -sy * cp; F[1] = sp; F[2] = -cy * cp; R[0] = cy; R[1] = 0; R[2] = -sy; crs(R, F, N3); var cl = Math.cos(lean), sl = Math.sin(lean); // (lean + = to the right)
       U[0] = N3[0] * cl + R[0] * sl; U[1] = N3[1] * cl + R[1] * sl; U[2] = N3[2] * cl + R[2] * sl; J.sR[0] = R[0] * cl - N3[0] * sl; J.sR[1] = R[1] * cl - N3[1] * sl; J.sR[2] = R[2] * cl - N3[2] * sl; R[0] = J.sR[0]; R[1] = J.sR[1]; R[2] = J.sR[2];
       var sit = mode === 2, down = mode === 3, stand = mode === 1, hipH = (sit ? 0.10 : down ? 0.16 : lerp(0.84, 0.50, crouch)) * k9, tilt = sit ? -0.06 : stand ? 0.06 : down ? -0.9 : 0.34 + 0.42 * crouch, face = board && !sit ? 1 : 0;
@@ -36863,7 +36884,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       }
     }
     var fE = new THREE.Euler(), fQ = new THREE.Quaternion(), fM = new THREE.Matrix4(), fV = new THREE.Vector3(), fS = new THREE.Vector3();
-    function smallFig(m, x, y, z, yaw, pitch, lean, look, size) { fQ.setFromEuler(fE.set(pitch, yaw, -lean, 'YXZ')); fM.compose(fV.set(x, y, z), fQ, fS.set(size, size, size)); var e = fM.elements, i2 = m.count; if (i2 >= m.instanceMatrix.count) return; m.count = i2 + 1; m.instanceMatrix.array.set(e, i2 * 16); m.instanceMatrix.array[i2 * 16 + 14] += OZ; var c = JAC[look % JAC.length], ca = m.instanceColor.array; ca[i2 * 3] = c[0]; ca[i2 * 3 + 1] = c[1]; ca[i2 * 3 + 2] = c[2]; }
+    function smallFig(m, x, y, z, yaw, pitch, lean, look, size) { fQ.setFromEuler(fE.set(pitch, yaw, -lean, 'YXZ')); fM.compose(fV.set(x, y, z), fQ, fS.set(size, size, size)); var e = fM.elements, i2 = m.count; if (i2 >= m.instanceMatrix.count) return; m.count = i2 + 1; m.instanceMatrix.array.set(e, i2 * 16); m.instanceMatrix.array[i2 * 16 + 14] += OZ; var c = (api.crew ? JACQ : JAC)[look % JAC.length], ca = m.instanceColor.array; ca[i2 * 3] = c[0]; ca[i2 * 3 + 1] = c[1]; ca[i2 * 3 + 2] = c[2]; }
     function streak(x, y, z) { // (y = the snow there)
       var k = view.day.keyDir, hl = Math.sqrt(k[0] * k[0] + k[2] * k[2]) || 0.01, dx = -k[0] / hl, dz = -k[2] / hl, len = Math.min(7, 1.65 * hl / Math.max(0.15, k[1])), gy = C.H(x + dx * len, z + dz * len), i2 = shM.count; if (i2 >= shM.instanceMatrix.count) return; shM.count = i2 + 1; var e = shM.instanceMatrix.array, o = i2 * 16, w = 0.75; e[o] = -dz * w; e[o + 1] = 0; e[o + 2] = dx * w; e[o + 3] = 0; e[o + 4] = 0; e[o + 5] = 1; e[o + 6] = 0; e[o + 7] = 0; e[o + 8] = -dx * len; e[o + 9] = -(gy - y); e[o + 10] = -dz * len; e[o + 11] = 0; e[o + 12] = x; e[o + 13] = y + 0.06; e[o + 14] = z + OZ; e[o + 15] = 1; }
 
@@ -36882,15 +36903,16 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         // who is near: steer round the ones ahead, leave room for the ones beside, get out of the way of the player
         var cx = Math.floor(x0 / CELL), cz = Math.floor(z0 / CELL), gx, gz, L, m, push = 0, brake = 0; for (gx = cx - 1; gx <= cx + 1; gx++) for (gz = cz - 1; gz <= cz + 1; gz++) { L = grid[(gx + 4096) * 8192 + gz + 4096]; if (!L) continue; for (m = 0; m < L.length; m++) { c = L[m]; if (c === a) continue; dx = A.x[c] - x0; dz = A.z[c] - z0; var ah = dx * O.dx - dz * O.ds, sd = dx * O.ds + dz * O.dx; if (ah < -1.5 || ah > 11 || Math.abs(sd) > 2.6) continue; push -= (sd >= 0 ? 1 : -1) * (1 - Math.abs(sd) / 2.6) * (1 - ah / 12); if (ah > 0 && ah < 5 && Math.abs(sd) < 1.3) brake = 1; } }
         if (me && me.on) { dx = fx - x0; dz = fz - z0; ah = dx * O.dx - dz * O.ds; sd = dx * O.ds + dz * O.dx; var rel = me.v - v, reach = 5 + Math.max(0, rel) * 1.5; if (Math.abs(sd) < 3.2 && ah < 7 && ah > -reach) push -= (sd >= 0 ? 1 : -1) * 2.6 * (1 - Math.abs(sd) / 3.2); }
+        if (api.crew) push += roomFor(a, x0, z0, v, 1);
         if (push) { A.baseT[a] = clamp(A.base[a] + push * 3, -p.w, p.w); A.slow[a] = 0.8; } A.base[a] += clamp(A.baseT[a] - A.base[a], -(A.slow[a] > 0 ? 4.2 : 1.3) * dt, (A.slow[a] > 0 ? 4.2 : 1.3) * dt); A.slow[a] = Math.max(0, A.slow[a] - dt);
         want *= clamp(0.55 + 2.2 * -A.pitch[a], 0.6, 1.35) * (brake ? 0.55 : 1);
         if (rnd() < 0.018 * dt && !p.park) { A.st[a] = STOP; A.tm[a] = 5 + 14 * rnd(); A.baseT[a] = (A.base[a] < 0 ? -1 : 1) * p.w * 0.95; } else if (rnd() < 0.006 * dt * (1.4 - A.skill[a])) knock(a, 0.5);
       } else if (st2 !== GO) { want = 0; A.base[a] += clamp(A.baseT[a] - A.base[a], -2.5 * dt, 2.5 * dt) * Math.min(1, v / 4); if (A.tm[a] < 0) { if (st2 === DONE) { var fd = Math.abs(x0 - fx) + Math.abs(z0 - fz); if (fd > 130 || !sees(a)) { anywhere(a); return; } A.tm[a] = 3; } else { A.st[a] = GO; setLine(a, A.path[a], A.l[a]); A.baseT[a] = clamp(A.base[a], -p.w * 0.7, p.w * 0.7); } } }
       if (!A.air[a]) v += clamp(want - v, -(st2 === DOWN ? 9 : 4.5) * dt, 2.6 * dt);
       var turnK = st2 === GO ? 1 : 0, w = 6.2832 / A.wl[a], dl; A.ph[a] += A.air[a] ? 0 : v * dt * w * turnK; var off = A.base[a] + A.amp[a] * Math.sin(A.ph[a]) * smooth(0, 5, v), slope = A.amp[a] * w * Math.cos(A.ph[a]) * turnK; dl = v * dt / Math.sqrt(1 + slope * slope); A.l[a] += dl;
-      if (A.ex[a] >= 0 && A.ex[a] < p.exits.length && p.exits[A.ex[a]].l > 30 && A.l[a] > p.exits[A.ex[a]].l) { moveOn(a); return; } if (A.l[a] > p.len - 8 && st2 === GO) { A.ex[a] = -1; moveOn(a); return; }
+      if (A.ex[a] >= 0 && A.ex[a] < p.exits.length && p.exits[A.ex[a]].l > 30 && A.l[a] > p.exits[A.ex[a]].l) { moveOn(a); if (api.crew && st2 === DONE) sidestep(a, dt); return; } if (A.l[a] > p.len - 8 && st2 === GO) { A.ex[a] = -1; moveOn(a); return; }
       at(p, A.l[a], O); var x = O.x + O.ds * off, z = -(O.s - O.dx * off); if (dl > 0) { d = Math.sqrt((x - x0) * (x - x0) + (z - z0) * (z - z0)); if (d > 2.2 * v * dt + 0.05) { x = x0 + (x - x0) * (2.2 * v * dt + 0.05) / d; z = z0 + (z - z0) * (2.2 * v * dt + 0.05) / d; } }
-      A.x[a] = x; A.z[a] = z; A.v[a] = v; var g = C.H(x, z), yawW = Math.atan2(-(O.dx + O.ds * slope), O.ds - O.dx * slope);
+      A.x[a] = x; A.z[a] = z; if (api.crew) { sidestep(a, dt); x = A.x[a]; z = A.z[a]; } A.v[a] = v; var g = C.H(x, z), yawW = Math.atan2(-(O.dx + O.ds * slope), O.ds - O.dx * slope);
       if (st2 !== GO && v < 2.5) yawW = Math.atan2(-O.dx, O.ds) + (A.base[a] < 0 ? -1 : 1) * 1.35 * (1 - v / 2.5);                          // (stopped: skis across the hill, looking into the run)
       if (st2 === GO || !A.air[a]) { var e = yawW - A.yaw[a]; while (e > Math.PI) e -= 6.2832; while (e < -Math.PI) e += 6.2832; var yr = clamp(e * 7, -2.6, 2.6); A.yaw[a] += yr * dt; A.yr[a] += (yr - A.yr[a]) * Math.min(1, dt * 6); }
       if (A.air[a]) { A.vy[a] -= G * dt; A.y[a] = y0 + A.vy[a] * dt; A.at[a] += dt; A.lean[a] *= Math.exp(-dt * 4); if (A.y[a] <= g) { var hit = (g - y0) / Math.max(dt, 1e-3) - A.vy[a]; A.y[a] = g; A.air[a] = 0; A.sq[a] = clamp(0.35 + hit * 0.06, 0, 1); A.spin[a] = 0; if (hit > 7 && rnd() < 0.10) knock(a, 0.8); } }
@@ -36902,6 +36924,13 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (me && me.on && st2 !== DOWN) { dx = fx - x; dz = fz - z; if (dx * dx + dz * dz < 0.8 && Math.abs(fy - A.y[a]) < 1.3 && me.v > 3) { knock(a, clamp(me.v / 14, 0.4, 1)); if (api.bump) api.bump(x, A.y[a], z, me.v); } }
       if (A.near[a] === 2 && !A.air[a] && Math.abs(A.lean[a]) > 0.42 && v > 7 && rnd() < dt * 9) view.sprayR(x, g, z + OZ, -Math.sin(A.yaw[a]) * v * 0.3 + Math.cos(A.yaw[a]) * Math.sign(-A.lean[a]) * 2.6, 0.9, -Math.cos(A.yaw[a]) * v * 0.3 - Math.sin(A.yaw[a]) * Math.sign(-A.lean[a]) * 2.6, 0.16, 'carve');
     }
+    // (round 23) the crew: strangers make room for them as for the player, and whoever is still in the way is moved aside before they touch
+    function roomFor(a, x0, z0, v) {
+      for (var i = 0, push = 0; i < api.crew.length; i++) { var m = api.crew[i]; if (!m.on) continue; var p = m.sim.state.pos, dx = p[0] - x0, dz = p[2] - z0; if (dx * dx + dz * dz > 900) continue; var ah = dx * O.dx - dz * O.ds, sd = dx * O.ds + dz * O.dx, reach = 5 + Math.max(0, m.speed - v) * 1.4; if (Math.abs(sd) < 3 && ah < 6 && ah > -reach) push -= (sd >= 0 ? 1 : -1) * 2.4 * (1 - Math.abs(sd) / 3); } return push; }
+    function sidestep(a, dt) { // (where the two pass within the next second, not where they are now)
+      for (var i = 0; i < api.crew.length; i++) { var m = api.crew[i]; if (!m.on) continue; var st = m.sim.state, p = st.pos, dx = A.x[a] - p[0], dz = A.z[a] - p[2]; if (dx * dx + dz * dz > 900) continue; var going = A.st[a] === GO ? A.v[a] : 0, ux = -Math.sin(A.yaw[a]) * going - st.vel[0], uz = -Math.cos(A.yaw[a]) * going - st.vel[2], uu = ux * ux + uz * uz, t = uu > 0.05 ? clamp(-(dx * ux + dz * uz) / uu, 0, 1.1) : 0, cx = dx + ux * t, cz = dz + uz * t, d = Math.sqrt(cx * cx + cz * cz); if (Math.abs(p[1] - A.y[a]) < 2) { var bx = A.x[a] - m.b.p[0], bz = A.z[a] - m.b.p[2], bd = Math.sqrt(bx * bx + bz * bz); if (bd < 1.4) { var bs = Math.min(1.4 - bd, 0.35) * (bx * O.ds + bz * O.dx >= 0 ? 1 : -1); A.base[a] += bs; A.baseT[a] = A.base[a]; A.x[a] += O.ds * bs; A.z[a] += O.dx * bs; continue; } } if (d > 1.9 || (t < 0.1 && Math.abs(p[1] - A.y[a]) > 2.8)) continue;
+        var sd = cx * O.ds + cz * O.dx, now = dx * O.ds + dz * O.dx, s = Math.min(4.5, (1.9 - d) * 6) * dt * ((Math.abs(sd) > 0.15 ? sd : now) >= 0 ? 1 : -1); A.base[a] += s; A.baseT[a] = A.base[a]; A.x[a] += O.ds * s; A.z[a] += O.dx * s; } }
+    function around(x, z, r, out) { var a, q, i; for (q = 0; q < nearL.length; q++) { a = nearL[q]; if (Math.abs(A.x[a] - x) > r || Math.abs(A.z[a] - z) > r) continue; var v = A.st[a] === GO ? A.v[a] : 0; out.push(A.x[a], A.z[a], -Math.sin(A.yaw[a]) * v, -Math.cos(A.yaw[a]) * v); } for (i = 0; i < still.length; i++) if (Math.abs(still[i].x - x) < r && Math.abs(still[i].z - z) < r) out.push(still[i].x, still[i].z, 0, 0); }
     function knock(a, k) { A.st[a] = DOWN; A.tm[a] = 3 + 3 * rnd(); A.v[a] *= 0.7; A.baseT[a] = A.base[a]; if (A.near[a]) view.sprayR(A.x[a], A.y[a], A.z[a] + OZ, 0, 2, 0, 0.7 * k, 'powder'); }
     function sees(a) { sph.center.set(A.x[a], A.y[a] + 1, A.z[a] + OZ); sph.radius = 2; return view.frustum.intersectsSphere(sph); }
     var parts = Object.keys(M).filter(function (n) { return M[n].isInstancedMesh; }).map(function (n) { return M[n]; });
@@ -36923,22 +36952,346 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         else { a = o.a; x = A.x[a]; y = A.y[a]; z = A.z[a]; A.near[a] = A.near[a] ? (hi && o.d < 1600 ? 2 : 1) : 0; var yw = A.yaw[a] + (A.air[a] && A.T[a] ? A.spin[a] * smooth(0.02, 0.98, clamp(A.at[a] / A.T[a], 0, 1)) : 0), cr = clamp((A.air[a] ? 0.55 : 0.26 + 0.28 * Math.abs(A.lean[a])) + 0.8 * A.sq[a], 0, 1), stp = A.st[a] !== GO && A.v[a] < 0.8, mode = A.st[a] === DOWN ? 3 : stp ? 1 : 0;
           if (hi) { nHi++; figure(x, y, z, yw, mode === 1 ? 0 : A.pitch[a], mode === 3 ? 0.9 : A.lean[a], cr, mode ? 0 : Math.sin(A.ph[a]), mode, A.board[a], A.look[a], A.size[a], false); } else if (nLo < LOCAP) { nLo++; smallFig(mode === 1 ? M.fStand : A.board[a] ? M.fSnb : M.fSki, x, y, z, yw, mode === 1 ? 0 : A.pitch[a] || -0.2, mode === 3 ? 1.3 : A.lean[a], A.look[a], A.size[a]); } }
         inBox = live && Math.abs(x - sc.x) < sc.z * 0.9 && Math.abs(z + OZ - sc.y) < sc.z * 0.9 && hi; if (!inBox && o.d < 200 * 200) streak(x, o.s ? y : A.air[o.a] ? C.H(x, z) : y, z); }
+      if (api.crew) for (q = 0; q < api.crew.length; q++) { var cm = api.crew[q]; if (!cm.on) continue; var cx2 = cm.a.p[0] + (cm.b.p[0] - cm.a.p[0]) * Math.min(1, cm.acc / cm.len), cz2 = cm.a.p[2] + (cm.b.p[2] - cm.a.p[2]) * Math.min(1, cm.acc / cm.len); if (!live || Math.abs(cx2 - sc.x) > sc.z * 0.9 || Math.abs(cz2 + OZ - sc.y) > sc.z * 0.9) streak(cx2, C.H(cx2, cz2), cz2); }   // (their shadow where the shadow map does not reach)
       stats[0] = N; stats[1] = nHi; stats[2] = nLo;
       nSeat = 0; seatHi = nHi; sent = false; shM.material.uniforms.a.value = 0.42 * (view.sunK === undefined ? 1 : view.sunK) * (1 - 0.7 * view.uniforms.night.value);
     }
     // on the lifts: called for every carrier near by, after update()
     var nSeat = 0, seatHi = 0, sent = false, LIFTN = {}; MT.lifts.forEach(function (l, li) { LIFTN[l.id] = li; });
     function onCarrier(l, num, side, tc, yaw, sy, dq, d, len) {
-      if (side < 0 || l.kind === 'gondola' || d < 7 || d > len - 9) return; var li = LIFTN[l.id], mine = api.mine && api.mine.id === l.id && Math.abs(api.mine.d - d) < 4, s, c = Math.cos(yaw), sn = Math.sin(yaw), k2, hi = dq < 46 * 46 && seatHi < HI - 1;
+      if (side < 0 || l.kind === 'gondola' || d < 7 || d > len - 9) return; var li = LIFTN[l.id], mine = api.mine && api.mine.id === l.id && (Math.abs(api.mine.d - d) < 4 || Math.abs((api.mine.d2 === undefined ? -99 : api.mine.d2) - d) < 4), s, c = Math.cos(yaw), sn = Math.sin(yaw), k2, hi = dq < 46 * 46 && seatHi < HI - 1;
       if (l.kind === 'tbar') { if (mine || hsh(li, num, 7) > 0.62) return; var lk = Math.floor(hsh(li, num, 3) * 65000), bd = hsh(li, num, 5) < 0.3 ? 1 : 0, x = tc.x, z = tc.z, y = C.H(x, z), y1 = C.H(x - sn * 0.9, z - c * 0.9), pt = Math.atan((y1 - y) / 0.9); if (hi) { seatHi++; figure(x, y, z, yaw, pt, 0, 0.12, 0.1, 0, bd, lk, 1, false); } else smallFig(bd ? M.fSnb : M.fSki, x, y, z, yaw, pt, 0, lk, 1); return; }
-      for (s = 0; s < l.seats; s++) { var off = (s - (l.seats - 1) / 2) * 0.52; if (hsh(li * 31 + num, s, 1) > (l.id === 'bigchair' ? 0.80 : 0.66) || mine && Math.abs(off) < 0.75) continue; k2 = Math.floor(hsh(li * 31 + num, s, 2) * 65000); var sx = tc.x + c * off + sn * -0.02, sz = tc.z - sn * off + c * -0.02, yy = tc.y - 2.50; nSeat++; if (hi) { seatHi++; figure(sx, yy - 0.04, sz, yaw, 0, 0, 0, 0, 2, hsh(li * 31 + num, s, 4) < 0.34 ? 1 : 0, k2, 0.97, false); hi = seatHi < HI - 1; } else smallFig(M.fSit, sx, yy + 0.04, sz, yaw, 0, 0, k2, 0.97); }
+      for (s = 0; s < l.seats; s++) { var off = (s - (l.seats - 1) / 2) * 0.52; if (hsh(li * 31 + num, s, 1) > (l.id === 'bigchair' ? 0.80 : 0.66) || mine && Math.abs(off) < (api.mine.w || 0.75)) continue; k2 = Math.floor(hsh(li * 31 + num, s, 2) * 65000); var sx = tc.x + c * off + sn * -0.02, sz = tc.z - sn * off + c * -0.02, yy = tc.y - 2.50; nSeat++; if (hi) { seatHi++; figure(sx, yy - 0.04, sz, yaw, 0, 0, 0, 0, 2, hsh(li * 31 + num, s, 4) < 0.34 ? 1 : 0, k2, 0.97, false); hi = seatHi < HI - 1; } else smallFig(M.fSit, sx, yy + 0.04, sz, yaw, 0, 0, k2, 0.97); }
       stats[3] = nSeat;
     }
     function finish() { for (var q = 0; q < parts.length; q++) { var m = parts[q]; m.visible = m.count > 0; if (!m.count) continue; m.instanceMatrix.updateRange.count = m.count * 16; m.instanceColor.updateRange.count = m.count * 3; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } shM.visible = shM.count > 0; shM.instanceMatrix.updateRange.count = shM.count * 16; shM.instanceMatrix.needsUpdate = true; }
-    var api = { mine: null, bump: null, agents: A, still: still, paths: paths, update: update, onCarrier: onCarrier, finish: finish,
+    var api = { crew: null, around: around, mine: null, bump: null, agents: A, still: still, paths: paths, update: update, onCarrier: onCarrier, finish: finish,
       warp: function (x, z) { for (var a = 0; a < N; a++) if (Math.abs(A.x[a] - x) < 14 && A.z[a] < z + 6 && A.z[a] > z - 26) anywhere(a); },
       tris: function () { var t = shM.count * 2, q; for (q = 0; q < parts.length; q++) t += parts[q].count * parts[q].tri * (parts[q].castShadow && view.uniforms.shK && view.uniforms.shK.value > 0.5 ? 2 : 1); return Math.round(t); }, counts: function () { return stats.slice(); },
       dispose: function () { parts.concat([shM]).forEach(function (m) { view.rangeG.remove(m); m.geometry.dispose(); if (m.dispose) m.dispose(); }); solid.dispose(); shM.material.dispose(); } };
+    return api;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- crew.js ---- */
+/* The crew (round 23): two friends who ride the Mountain with the player. Each is a full rider on the game's own physics (a PARK.createSim of his own), a few lengths ahead and to one side of the
+   player, who hits the side hits, rollers, step-downs and park kickers on the way and throws real tricks off them. They wait when the player waits, come back past him when he gets ahead, sit beside
+   him on a chair, and shout, now and then, when he stomps one. Match what one of them just threw and it pays half again.
+   PARK.createCrew(C, { seed, avoid }) -> crew (no THREE, no DOM: runs in Node too). avoid = the color of the player's jacket: theirs are picked away from it
+     step(dt, sim)          one frame, after the player's own sim.step. sim is the player's and is only read
+     gather(sim)            the player was put somewhere (a lift, the map, the start): they stand round him
+     landed(rec)            the player landed a trick -> { by, bonus, name, more } if it matches (more: beats) one a mate threw lately, or null; they react to it either way
+     mates[]                { name, sim, on, mode: 'ride' | 'wait', gap, side, say: { text, t }, a, b (the drawn root one step ago and now), acc, len, pose }
+     events[]               { type: 'hoot', who, k, shape, x, y, z } | { type: 'trick', who, rec }, emptied by whoever reads them
+     sees(x, y, z), shown   set by the view: is any of a rider at this spot in the picture; is the middle of him? Whoever is out of the picture may be put back in behind it; nobody is ever moved in it
+     around(x, z, r, out)   set by the page: the strangers near by, out = [x, z, vx, vz, ...]
+   Rules
+     - the sims take turns on one course: the park lists (C.jumps and the rest) belong to whoever is being stepped, see C.focusPark. They are handed back after every step.
+     - each mate is stepped every other frame (30 times a second) and drawn between two steps.
+     - the physics is the player's, with two friendly hands on it: the speed on the snow is drawn toward what holds his place, and he is moved aside before he would touch somebody.
+   PARK.createCrewView(THREE, crew, o) -> { update(dt, camera, world, spot), hide(), seat(...), dispose() }   the rigs, tracks, spray, the trick name in the world, the shout; o = { scene, high(), audio(), clear(l, t, r, b) } */
+(function (root) {
+  'use strict';
+  var PARK = root.PARK = root.PARK || {};
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+  var RIDERS = [
+    { name: 'Moss', slot: 13, side: -1, dir: 1, sk: 0.92, size: 1.05, coats: [0xffb80a, 0xff7a1a, 0xa8e02f], grabs: ['mute', 'japan', 'safety', 'tail'], gear: { discipline: 'ski', jacket: { color2: 0x17191e, pattern: 'solid' }, pants: { color: 0x17191e }, helmet: { color: 0x17191e }, skis: { type: 'park', din: 16, top: 0xff6a13, top2: 0xf4f8fb } } },
+    { name: 'Juno', slot: 8, side: 1, dir: -1, sk: 0.7, size: 0.93, coats: [0x19d3c5, 0xe5399b, 0x8a5cf6], grabs: ['indy', 'mute', 'melon', 'stalefish', 'tindy'], gear: { discipline: 'snowboard', jacket: { color2: 0xf4f8fb, pattern: 'solid' }, pants: { color: 0xc9b48a }, helmet: { color: 0xf4f8fb }, skis: { din: 16 }, board: { stance: 'goofy', top: 0xd9d2f0, top2: 0x5b2a86 } } }
+  ];
+  var HITS = { sidehit: 1, roll: 1, windlip: 1 }, LANE = 2.9, STEP = 0.03, FAN = [0, 0.12, -0.12, 0.26, -0.26, 0.45, -0.45, 0.7, -0.7];
+  function coatFor(R, avoid) { var best = R.coats[0], i, c, d; if (avoid === undefined || avoid === null) return best; for (i = 0; i < R.coats.length; i++) { c = R.coats[i]; d = Math.abs((c >> 16 & 255) - (avoid >> 16 & 255)) + Math.abs((c >> 8 & 255) - (avoid >> 8 & 255)) + Math.abs((c & 255) - (avoid & 255)); if (d > 190) return c; } return best; }
+
+  PARK.createCrew = function (C, o) {
+    o = o || {}; if (!C || !C.guide || !C.focusPark || !PARK.createSim || !PARK.rivalAutopilot) return null;
+    var seed = (o.seed || 7) >>> 0; function rnd() { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) / 16777216; }
+    var events = [], crumbs = [], crumbN = 0, pMem = {}, pRun = null, last = null, recent = [], clock = 0, mates, hitsBy = {}, others = [], strangers = [];
+    (C.view.features || []).forEach(function (f) { if (!f.fr || !HITS[f.type]) return; var k = Math.floor(f.fr.s / 40); (hitsBy[k] = hitsBy[k] || []).push(f); });
+    var home = C.park; mates = RIDERS.map(function (R, i) {
+      var sim = PARK.createSim(C, { lite: true }), g; R.gear.jacket.color = coatFor(R, o.avoid); g = PARK.GEAR ? PARK.GEAR.normalize(R.gear) : R.gear; sim.setGear(g);
+      return { R: R, name: R.name, size: R.size, side: R.side, gear: g, sim: sim, on: false, mode: 'wait', gap: 0, dist: 0, mem: {}, hit: null, pilot: null, plan: null, fellT: 0, say: { text: '', t: 0 }, inp: {}, lane: 0, passed: {}, cheerT: 0, cheerK: 0, tricks: 0, falls: 0, slips: 0, since: 9, gone: 0, th: 0, planT: 0, shift: 0,
+        a: { p: [0, 0, 0], q: [0, 0, 0, 1] }, b: { p: [0, 0, 0], q: [0, 0, 0, 1] }, acc: i * STEP / 2, len: STEP, pose: null, pivot: undefined, fresh: false, cut: true, speed: 0 };
+    }); C.focusPark(home);
+    var P = { x: 0, y: 0, s: 0, hx: 0, hs: 1, v: 0, vx: 0, vs: 0, air: false, park: null, lat: null };
+    function speed(st) { var v = st.vel; return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+    function draw(m) { // the root as it is drawn, after a step
+      var v = m.sim.view(m.pivot), t = m.a; m.a = m.b; m.b = t; t.p[0] = v.origin[0]; t.p[1] = v.origin[1]; t.p[2] = v.origin[2]; t.q[0] = v.q[0]; t.q[1] = v.q[1]; t.q[2] = v.q[2]; t.q[3] = v.q[3]; m.pose = v.pose; m.speed = v.speed; m.fresh = true;
+      var d = Math.abs(t.p[0] - m.a.p[0]) + Math.abs(t.p[1] - m.a.p[1]) + Math.abs(t.p[2] - m.a.p[2]); if (m.cut || d > 6 || m.sim.state.mode === 'crash') { m.a.p[0] = t.p[0]; m.a.p[1] = t.p[1]; m.a.p[2] = t.p[2]; m.a.q[0] = t.q[0]; m.a.q[1] = t.q[1]; m.a.q[2] = t.q[2]; m.a.q[3] = t.q[3]; }
+    }
+    function put(m, x, s, dx, ds, v) {
+      var was = C.park; C.focusPark(m.sim.zone()); try { m.sim.state.run = 'run'; m.sim.state.lost = false; m.sim.placeAt(x, s, dx, ds, v); m.sim.drain(); m.cut = true; draw(m); } finally { C.focusPark(was); }
+      m.mem.run = null; m.hit = null; m.pilot = null; m.fellT = 0; m.on = true; m.passed = {}; m.th = 0; m.planT = 0; m.shift = 0; m.say.t = 0;
+    }
+    function nearQ(r, x, s) { var b = 0, bd = 1e9, q, d, e; for (q = 0; q < r.P.length; q += 2) { d = r.P[q][0] - x; e = r.P[q][1] - s; d = d * d + e * e; if (d < bd) { bd = d; b = q; } } near.q = b; near.d = Math.sqrt(bd); return near; }
+    var near = { q: 0, d: 0 };
+    // where across a run a point is, + to the rider's right
+    function latOn(r, q, x, s) { var a = r.P[Math.max(0, q - 1)], b = r.P[Math.min(r.P.length - 1, q + 2)], dx = b[0] - a[0], ds = b[1] - a[1], l = Math.sqrt(dx * dx + ds * ds) || 1; return ((x - r.P[q][0]) * ds - (s - r.P[q][1]) * dx) / l; }
+
+    // ---------------------------------------------------------------- what to throw: sized to the air there is (T, seconds), with something in hand
+    function trickFor(m, T) {
+      var u = rnd(), R = m.R, d = rnd() < 0.8 ? R.dir : -R.dir, g = R.grabs[Math.floor(rnd() * R.grabs.length)], sk = R.sk;
+      if (T < 0.72) return null;
+      if (T < 1.02) return u < 0.3 ? null : { spin: 0, grab: g, g0: 0.12, g1: 0.6 };
+      if (T < 1.42) return u < 0.35 ? { spin: 0, grab: g, g0: 0.12, g1: 0.66 } : T < 1.16 ? { spin: d } : { spin: 2 * d, grab: T > 1.25 ? g : null, g0: 0.2, g1: 0.62 };
+      if (T < 1.8) return sk > 0.85 && u < 0.22 && T > 1.55 ? { flip: 1, axis: 'flip', dir: 'back', spin: 0 } : { spin: (u < 0.8 ? 2 : 3) * d, grab: g, g0: 0.18, g1: 0.64 };
+      if (sk > 0.85 && u < 0.35) return u < 0.2 ? { flip: 1, axis: 'cork', spin: 2 * d, grab: g, g0: 0.2, g1: 0.58 } : { flip: 1, axis: 'flip', dir: 'back', spin: 0, grab: g, g0: 0.25, g1: 0.55 };
+      return { spin: (u < 0.8 || sk < 0.85 || T < 2.1 ? 3 : 4) * d, grab: g, g0: 0.16, g1: 0.64 };
+    }
+
+    // ---------------------------------------------------------------- the next hit on the way
+    function open(f) { // room to land: no trunk near the way out, and the run still there (looked up once per hit)
+      if (f.crewOK === undefined) { var r = f.fr, d; f.crewOK = true; for (d = 4; d < 70 && f.crewOK; d += 3) if (C.open.treeNear(r.x + r.dx * d, r.s + r.ds * d, 2 + 0.03 * d) || (d < 40 && !C.runAt(r.x + r.dx * d, r.s + r.ds * d))) f.crewOK = false; } return f.crewOK; }
+    function clearWay(h) { // nobody standing or riding slowly where he would come down
+      for (var i = 0; i < strangers.length; i += 4) { var dx = strangers[i] - h.x, ds = -strangers[i + 1] - h.s, a = dx * h.dx + ds * h.ds, l = Math.abs(dx * h.ds - ds * h.dx); if (a > -6 && a < 40 && l < 2.6 && strangers[i + 2] * h.dx - strangers[i + 3] * h.ds < 8) return false; } return true;
+    }
+    function findHit(m, x, s, dx, ds, v) {
+      var k0 = Math.floor(s / 40), k, i, best = null, bd = 1e9, p = C.parkAt(x, s + 4), h;
+      if (p) { if (p.pipe) return null; var L = p.T.jumps || []; for (i = 0; i < L.length; i++) { var j = L[i], a = j.sLip - s; if (a > 9 && a < 75 && a < bd && !m.passed[j.id] && Math.abs((j.x || 0) - x) < 5 + 0.3 * a) { bd = a; best = j; } } return best ? { x: best.x || 0, s: best.sLip, dx: 0, ds: 1, id: best.id, wide: false, park: true, room: 1.2 } : null; }
+      for (k = k0; k <= k0 + 2; k++) for (i = 0; hitsBy[k] && i < hitsBy[k].length; i++) {
+        var f = hitsBy[k][i], r = f.fr, ax = r.x - x, as = r.s - s, a2 = ax * dx + as * ds, lat = Math.abs(as * dx - ax * ds), wide = f.type === 'roll' && f.hw > 4;
+        if (a2 < 12 || a2 > 24 + v * 1.7 || a2 > bd || lat > (wide ? 6 : 1) + 0.2 * a2 || r.dx * dx + r.ds * ds < 0.9 || m.passed[f.id] || !open(f)) continue; bd = a2; best = f;
+      }
+      if (!best) return null; if (rnd() < 0.15) { m.passed[best.id] = 1; return null; }
+      h = { x: best.fr.x, s: best.fr.s, dx: best.fr.dx, ds: best.fr.ds, id: best.id, wide: best.type === 'roll' && best.hw > 4, park: false, room: 0 }; return clearWay(h) ? h : null;
+    }
+
+    // ---------------------------------------------------------------- the way: the heading asked for, or the nearest one clear of trunks, rock and people. th: radians off the way he goes, + right
+    function plan(x, s, hx, hs, v, want, prev, r, soft) {
+      var i, k, best = want, bc = 1e9, vv = Math.max(v, 6);
+      for (i = 0; i < FAN.length; i++) {
+        var th = i ? clamp(clamp(want, -0.5, 0.5) + FAN[i], -0.85, 0.85) : want, c = Math.cos(th), n = Math.sin(th), dx = hx * c + hs * n, ds = hs * c - hx * n, cost = Math.abs(th - want) + 0.15 * Math.abs(th - prev);
+        for (k = 1; k <= 6 && cost < bc; k++) { var t = 0.24 * k, px = x + dx * vv * t, ps = s + ds * vv * t, w = 1.7 - t;
+          if (C.open.treeNear(px, ps, 1.5)) cost += 9 * w; if (!soft && !C.runAt(px, ps)) cost += 1.1 * w; if (soft && C.rockAt(px, ps)) cost += 6 * w;
+          for (var j = 0; j < others.length; j += 5) { var ox = others[j] + others[j + 2] * t - px, os = others[j + 1] + others[j + 3] * t - ps, d2 = ox * ox + os * os, rr = others[j + 4]; if (d2 < rr * rr) cost += (r && j === 0 ? 0 : 4) * w; } }
+        if (cost < bc) { bc = cost; best = th; } if (!i && cost < 0.35 + Math.abs(want - prev) * 0.2) break;
+      }
+      return best;
+    }
+
+    // ---------------------------------------------------------------- one mate, one step
+    function drive(m, dt) {
+      var st = m.sim.state, inp = m.inp, x = st.pos[0], s = -st.pos[2], v = speed(st), vh = Math.sqrt(st.vel[0] * st.vel[0] + st.vel[2] * st.vel[2]), i;
+      inp.steer = 0; inp.pitch = 0; inp.jump = false; inp.grab = null; inp.grabId = null; inp.butter = false; inp.brake = false; inp.switchTap = false; inp.go = true;
+      var hx = vh > 1 ? st.vel[0] / vh : -Math.sin(st.heading), hs = vh > 1 ? -st.vel[2] / vh : Math.cos(st.heading), rx = x - P.x, rs = s - P.s, along = rx * P.hx + rs * P.hs, side = rx * P.hs - rs * P.hx;
+      m.dist = Math.sqrt(rx * rx + rs * rs + Math.pow(st.pos[1] - P.y, 2)); var park = C.parkAt(x, s), g = null;
+      if (park) m.mem.run = null; else {
+        if (pRun && m.mem.run !== pRun && m.dist < 60) { nearQ(pRun, x, s); if (near.d < pRun.w + 4 && near.q < pRun.P.length - 6) { m.mem.run = pRun; m.mem.q = near.q; } }
+        g = C.guide(m.mem, x, s, hx, hs, v, 12);
+      }
+      if (m.dist > 45 && pRun && m.mem.run === pRun) along = (m.mem.q - pMem.q) * 5; m.gap = along;
+      if (st.mode === 'crash') { m.fellT += dt; if (m.fellT > 1.2 && m.fellT % 0.4 < 0.2) inp.jump = true; return; } m.fellT = 0;
+      if (C.pipe && (st.inPipe || (st.mode === 'air' && st.air.pipe))) { pipe(m, inp, st, along, v, dt); return; }
+      if (st.mode === 'air') { if (m.pilot) m.pilot(inp, st); inp.go = true; return; }
+      if (st.mode === 'rail') { inp.steer = clamp(-st.rail.bal * 2.5, -1, 1); return; }
+      // the player waits: so do they
+      if (m.mode === 'wait') { if (P.v > 1) m.mode = 'ride'; else { inp.brake = v > 0.3; return; } }
+      var still = P.v < 0.9 && along > 3 && m.dist < 45; if (still && v < 1) { m.mode = 'wait'; return; }
+      // his lane: his own side of the player, along the run; both on one side where the edge is near
+      var mid = alone > 0.5 && m === front ? 0.2 : 1, tx, ts, L = 8 + v * 0.85,   // (mid: nobody is in the picture: in front of him, not to his side)
+        soft = false;
+      if (park) { m.lane += (clamp(P.park === park && !park.pipe ? P.x - park.x + m.side * 2.4 : m.side * 2, -park.hw * 0.5, park.hw * 0.5) - m.lane) * Math.min(1, dt * 1.5); tx = park.x + m.lane; ts = s + 14; }
+      else if (g) {
+        var r = g.run, W = Math.max(2, r.w - 4.5), pl = P.lat, tl = m.side * LANE; if (pl !== null && pRun === r) { tl = pl + m.side * LANE; if (tl < -W) tl = pl + LANE * (m.R.slot > 12 ? 2 : 1); else if (tl > W) tl = pl - LANE * (m.R.slot > 12 ? 1 : 2); else if (pl - LANE < -W && m.side > 0) tl = pl + LANE; }
+        if (mid < 1 && pl !== null) tl = pl; m.lane += clamp(clamp(tl, -W, W) - m.lane, -(mid < 1 ? 5 : 2.4) * dt, (mid < 1 ? 5 : 2.4) * dt); var q0 = r.P[g.q], q1 = r.P[Math.min(r.P.length - 1, g.q + 3)], lx = q1[0] - q0[0], ls = q1[1] - q0[1], ll = Math.sqrt(lx * lx + ls * ls) || 1; tx = g.x + ls / ll * m.lane; ts = g.s - lx / ll * m.lane;
+      } else { // off the runs: a little ahead of the player, to his own side, the way the player goes
+        soft = true; var ah = Math.max(along + 4, 0) + (along < 3 ? 3 + v * 0.3 : L); tx = P.x + P.hx * ah + P.hs * m.side * LANE * mid; ts = P.s + P.hs * ah - P.hx * m.side * LANE * mid; }
+      // a hit on the way, unless he has to get past the player first
+      if (m.hit) { var ha = (m.hit.x - x) * m.hit.dx + (m.hit.s - s) * m.hit.ds; if (ha < -1.5 || ha > 90) { m.passed[m.hit.id] = 1; m.hit = null; } }
+      if (!m.hit && v > 5 && along > (m.R.slot > 12 ? 5 : 3) && !still) m.hit = findHit(m, x, s, hx, hs, v);
+      var H = m.hit, toLip = 99, th;
+      if (H) { var a3 = (x - H.x) * H.dx + (s - H.s) * H.ds, u = (x - H.x) * H.ds - (s - H.s) * H.dx, k3 = Math.max(5, v * 0.55); toLip = -a3; if (H.wide) { tx = x + H.dx * 10; ts = s + H.ds * 10; } else { var off = H.room * m.side; tx = H.x + H.dx * (a3 + k3) + H.ds * off; ts = H.s + H.ds * (a3 + k3) - H.dx * off; } if (toLip > 9 && toLip < 14 && !H.seen) { H.seen = true; if (!clearWay(H)) { m.passed[H.id] = 1; m.hit = H = null; toLip = 99; } } }
+      th = -wrap(Math.atan2(-(tx - x), ts - s) - Math.atan2(-hx, hs));
+      if (H && toLip < 12) m.th = th; else if ((m.planT -= dt) <= 0) { m.planT = 0.06; m.th = v > 3 ? plan(x, s, hx, hs, v, th, m.th, 0, soft || !!park) : th; }
+      inp.steer = clamp(m.th * 2.2, -1, 1);
+      // how fast: what holds his place ahead of the player; quick while he is behind, slower the harder the way turns
+      var want = P.v + (along < 5 ? (soft ? 5 : 8) : clamp(0.5 * (m.R.slot - along), -9, 9)); var sharp = along < 5 && !soft ? 0.7 : 0.4; if (Math.abs(m.th) > sharp && !park) want = Math.min(want, P.v + 4 - 14 * (Math.abs(m.th) - sharp)); want = clamp(want, 4, 34); if (park || toLip < 12) want = Math.max(want, 9);
+      if (still) { inp.brake = v > 1 && toLip > 14; }
+      else {
+        if (v < want - 0.5) inp.pitch = 1; else if (v > want + 1) inp.pitch = -0.7; if (v > want + 5 && toLip > 15 && !park) inp.brake = true;
+        if (v > 1 && toLip > 6) { var ac = clamp((want - v) * 0.7, -5, along < 5 ? 16 : v < 9 ? 11 : 4), k = 1 + ac * dt / v; st.vel[0] *= k; st.vel[1] *= k; st.vel[2] *= k; }
+        // near the trees, off the runs and while he is behind: a hand onto the line
+        if ((along < 3 || soft || mid < 1 || (g && g.off > g.run.w * 0.7)) && v > 6 && toLip > 14) { var rk = along < 3 || mid < 1 ? 1.5 : 0.6, rt = clamp(m.th * 2.5, -rk, rk) * dt, cr = Math.cos(rt), sr = Math.sin(rt), vx = st.vel[0], vz = st.vel[2]; st.vel[0] = vx * cr - vz * sr; st.vel[2] = vx * sr + vz * cr; st.heading -= rt; }
+      }
+      var ap = st.approach; if (toLip < 2 + v * 0.22 || (ap && ap.lip && ap.tLip < 0.3)) inp.steer = 0;   // (and square off it: a turn carried over the lip is a spin nobody asked for)
+      if (H && !H.done && toLip < 5 + v * 0.3) { H.done = true; if ((ap && ap.lip && ap.T > (H.park ? 9 : 2.35)) || (!H.park && (v > 25 || hx * H.dx + hs * H.ds < 0.97))) H.flat = true; }   // (too fast or crossed up for this one: ridden over, no pop)
+      if (toLip < 16 || (ap && ap.lip && ap.tLip < 0.9)) { inp.pitch = 0; if (!H || toLip > 16) inp.steer = clamp(inp.steer, -0.45, 0.45); }   // (nothing on the stick over a lip but the trick: a forward stick there is a front flip)
+      if (ap && ap.lip && ap.tLip < 0.45 && (!H || H.flat || toLip > 6) && !park) inp.jump = true;   // (a lip he does not mean to use, ridden over folded: the sim throws no spin then)
+      if (H && !H.flat && toLip < Math.max(5, v * 0.85) && toLip > 0.35 + v * dt * 0.5) inp.jump = true;
+      if (H && toLip <= 0.35 + v * dt * 0.5) m.passed[H.id] = 1;
+      // letting go of the crouch is a pop: away from the lip it was meant for it is done square, after a moment with nothing on the stick
+      if (inp.jump) m.crouched = 0.16; else if (m.crouched > 0) { inp.steer = 0; inp.pitch = 0; if (!(H && toLip <= 0.35 + v * dt * 0.5)) { m.crouched -= dt; inp.jump = m.crouched > 0; } else m.crouched = 0; }
+    }
+    // the superpipe: wall to wall with a trick off each lip, by the contest riders' own hand
+    function pipe(m, inp, st, along, v, dt) {
+      if (!m.pipeP || m.pipeC !== C.pipe) { m.pipeC = C.pipe; m.pipeP = PARK.rivalAutopilot(PARK, C, { pipe: { pump: 2, pumpAt: 0.65, hits: [{ spin: 1, grab: m.R.grabs[0], g0: 0.2, g1: 0.6 }, { spin: 0 }, { spin: 1, grab: m.R.grabs[1], g0: 0.2, g1: 0.6 }] } }); }
+      m.pipeP(inp, st); inp.go = true;
+      if (st.mode === 'ground' && v > 3) { var want = clamp(P.v + 0.4 * (m.R.slot - along), along > 26 ? 0 : 5, 15), ac = clamp((want - v) * 0.8, -5, 4); if (ac < 0) inp.jump = false; if (Math.abs(st.pos[0]) < 4) { var k = 1 + ac * dt / v; st.vel[0] *= k; st.vel[1] *= k; st.vel[2] *= k; } }   // (his place, held on the flat between the walls: a slower crossing is a lower air)
+      if (st.mode === 'ground' && Math.abs(st.pos[0]) < 5 && ((P.v < 0.9 && along > 3) || along > 26)) { inp.jump = false; inp.brake = true; }
+    }
+    // before two bodies would touch, he is moved aside, on the snow and in the air: from the player (2.8 m), the other mate (2.4 m), a stranger (1.6 m)
+    function aside(m, dt) {
+      var st = m.sim.state, x = st.pos[0], s = -st.pos[2], vx = st.vel[0], vs = -st.vel[2], push = 0, i; if (st.mode === 'rail' || st.mode === 'crash' || st.inPipe || (st.air && st.air.pipe)) return;
+      for (i = 0; i < others.length; i += 5) {
+        var ox = others[i] - x, os = others[i + 1] - s; if (ox * ox + os * os > 144) continue; if (i > 5 && st.mode === 'air' && st.air && st.pos[1] - C.H(x, st.pos[2]) > 2.6) continue;
+        var ux = others[i + 2] - vx, us = others[i + 3] - vs, uu = ux * ux + us * us, t = uu > 0.01 ? clamp(-(ox * ux + os * us) / uu, 0, 1.2) : 0, cx = ox + ux * t, cs = os + us * t, d = Math.sqrt(cx * cx + cs * cs), need = others[i + 4]; if (d >= need) continue;
+        var lat = cx * P.hs - cs * P.hx, now = ox * P.hs - os * P.hx, sg = Math.abs(now) > 0.5 ? (now > 0 ? -1 : 1) : Math.abs(lat) > 0.3 ? (lat > 0 ? -1 : 1) : m.side; push += sg * (sg * lat < 0 ? need - Math.abs(lat) : need + Math.abs(lat)) / Math.max(t, 0.25) * 1.15; var d0 = Math.sqrt(ox * ox + os * os), hard = i ? 1.6 : 2.2; if (d0 < hard) push += (now > 0 ? -1 : now < 0 ? 1 : sg) * (hard - d0) * 30; }
+      if (vx * vx + vs * vs > 16) for (i = 1; i < 5; i++) { var tr = C.open.treeNear(x + vx * 0.2 * i, s + vs * 0.2 * i, 1.0); if (!tr) continue; var hh = Math.sqrt(vx * vx + vs * vs), tl = ((tr.x - x) * vs - (-tr.z - s) * vx) / hh, wl = 0; if (m.mem.run && Math.abs(tl) < 0.5) { var rq = m.mem.run.P[Math.min(m.mem.run.P.length - 1, m.mem.q + 3)]; wl = (rq[0] - x) * vs - (rq[1] - s) * vx; } push += (wl ? (wl > 0 ? 1 : -1) : tl > 0 ? -1 : 1) * ((vx * P.hx + vs * P.hs) / hh > 0 ? 1 : -1) * (6 - i); break; }   // (a trunk: threaded past)
+      m.shift += (clamp(push, -12, 12) - m.shift) * Math.min(1, dt * 12); if (Math.abs(m.shift) < 0.02) return;
+      var nx = x + P.hs * m.shift * dt, ns = s - P.hx * m.shift * dt; if (C.open.treeNear(nx, ns, 0.6)) { var kb = 1 + (m.gap < 1 ? -22 : m.gap < 4 ? -7 : 5) * dt / Math.max(4, speed(st)); st.vel[0] *= kb; st.vel[1] *= kb; st.vel[2] *= kb; return; }   // (a trunk there: let the other go first, or go first)
+      if (st.mode === 'ground') st.pos[1] += C.H(nx, -ns) - C.H(x, -s); st.pos[0] = nx; st.pos[2] = -ns;
+    }
+    var alone = 0, front = null, otherY = 0, mateNear = false;
+    // in the pipe everybody crosses from wall to wall: there he is kept a few meters farther down it, or up it, than the others, and goes by only while they are on the other wall
+    function apart(m, dt) {
+      var st = m.sim.state, air = st.mode === 'air' && st.air && st.air.pipe, i; if (!(st.inPipe && st.pp) && !air) return; for (i = 0; i < others.length && i < 10; i += 5) { if (i && !mateNear) break;
+        var da = -st.pos[2] - others[i + 1], dx = Math.abs(st.pos[0] - others[i]); if (Math.abs(da) > 3.6 || dx > 8) continue; var k = (da >= 0 ? 1 : -1) * Math.min(3.6 - Math.abs(da), 13 * dt); if (air) st.pos[2] -= k; else st.pp.a += k; }
+    }
+    function bubble(m) { // whatever else fails: nobody's body is ever inside another's. Pushed straight out, a hand's breadth at a time, or back where there is a trunk
+      var st = m.sim.state, i; if (st.mode === 'rail' || st.mode === 'crash') return; for (i = 0; i < others.length && i < 10; i += 5) {
+        var py = i ? otherY : P.y; if (Math.abs(st.pos[1] - py) > 2.3) continue; var x = st.pos[0], s = -st.pos[2], vx = st.vel[0], vs = -st.vel[2], ox = x - others[i], os = s - others[i + 1], vv = vx * vx + vs * vs, lag = i || vv < 1 ? 0 : clamp((ox * vx + os * vs) / vv, 0, 0.036); ox -= vx * lag; os -= vs * lag;   // (lag: he is drawn up to a step behind where he is)
+        var o2 = ox + (vx - others[i + 2]) * 0.034, s2 = os + (vs - others[i + 3]) * 0.034; if (o2 * o2 + s2 * s2 < ox * ox + os * os) { ox = o2; os = s2; }   // (or where the two will be at his next step)
+        var d = Math.sqrt(ox * ox + os * os), R = i ? 1.8 : 2.4; if (d >= R || (i && !mateNear)) continue; if (d < 0.05) { ox = P.hs * m.side; os = -P.hx * m.side; d = 1; }
+        var k = Math.min(R - d, 0.9) / d, nx = x + ox * k, ns = s + os * k; if (C.open.treeNear(nx, ns, 0.6)) { nx = x - P.hx * 0.5; ns = s - P.hs * 0.5; } if (st.mode === 'ground') st.pos[1] += C.H(nx, -ns) - C.H(x, -s); st.pos[0] = nx; st.pos[2] = -ns; } }
+    function unseen(x, y, z) { return api.sees ? !api.sees(x, y, z) : (x - P.x) * P.hx + (-z - P.s) * P.hs < -8; }
+    // out of the picture and not on the way back into it: put in again just behind it, down the player's own tracks, with the speed to come past him
+    function slip(m) {
+      var st = m.sim.state; if (m.on && !unseen(st.pos[0], st.pos[1], st.pos[2]) && m.dist < 190) return false;
+      // nobody in the picture for a while: from just outside its edge, level with the player, so that he is in it a moment later
+      if (alone > 1) for (var j = 0; j < 4; j++) for (var w2 = 3.2; w2 < 14; w2 += 0.8) { var fw = j < 2 ? 4 : -1, rt = (j % 2 ? -w2 : w2) * m.side, bx = P.x + P.hx * fw + P.hs * rt, bs = P.s + P.hs * fw - P.hx * rt, by = C.H(bx, -bs); if (!unseen(bx, by, -bs)) continue; if (Math.abs(by - P.y) > 9 || C.open.treeNear(bx, bs, 1.6) || C.open.treeNear(bx + P.hx * 8, bs + P.hs * 8, 1.3) || (C.rockAt(bx, bs) && !C.rockAt(P.x, P.s)) || (pRun && !C.runAt(bx, bs)) || taken(m, bx, bs, 2.6)) break; put(m, bx, bs, P.hx - P.hs * 0.16 * (rt > 0 ? 1 : -1), P.hs + P.hx * 0.16 * (rt > 0 ? 1 : -1), P.v + 4); m.mode = 'ride'; m.slips++; m.gone = 0; m.since = 0; alone = 0; return true; }
+      for (var n = crumbs.length, k = m.side > 0 ? 4 : 5; k < n && k < 14; k++) {
+        var c = crumbs[n - k], d = crumbs[n - k + 2], y, x, s, l, w; for (w = 2.6; w >= 0; w -= 1.3) {
+          l = Math.sqrt((d.x - c.x) * (d.x - c.x) + (d.s - c.s) * (d.s - c.s)) || 1; x = c.x + (d.s - c.s) / l * w * m.side; s = c.s - (d.x - c.x) / l * w * m.side; y = C.H(x, -s);
+          if (y - P.y > 9 || !unseen(x, y, -s) || C.open.treeNear(x, s, 1.4) || C.rockAt(x, s) || taken(m, x, s, 2.6)) continue;
+          put(m, x, s, d.x - c.x, d.s - c.s, Math.max(P.v + 8, 5)); m.mode = 'ride'; m.slips++; m.gone = 0; m.since = 0; return true; } }
+      return false;
+    }
+    function taken(m, x, s, r) { var i, q; for (i = 0; i < mates.length; i++) { q = mates[i]; if (q !== m && q.on && Math.abs(q.sim.state.pos[0] - x) < r && Math.abs(-q.sim.state.pos[2] - s) < r) return true; } for (i = 0; i < strangers.length; i += 4) if (Math.abs(strangers[i] - x) < r && Math.abs(-strangers[i + 1] - s) < r) return true; return false; }
+    function stepMate(m, dt) {
+      var st = m.sim.state, pm = st.mode, was = C.park, i, e, q; others.length = 0; mateNear = false; others.push(P.x, P.s, P.vx, P.vs, 2.8);
+      for (i = 0; i < mates.length; i++) { q = mates[i]; if (q !== m && q.on) otherY = q.sim.state.pos[1], mateNear = true, others.push(q.sim.state.pos[0], -q.sim.state.pos[2], q.sim.state.vel[0], -q.sim.state.vel[2], 2.6); }
+      for (i = 0; i < strangers.length; i += 4) { var ex = strangers[i] - st.pos[0], ez = strangers[i + 1] - st.pos[2]; if (ex * ex + ez * ez < 1600) others.push(strangers[i], -strangers[i + 1], strangers[i + 2], -strangers[i + 3], 1.6); }
+      C.focusPark(m.sim.zone());
+      try {
+        drive(m, dt); m.sim.step(dt, m.inp); aside(m, dt); apart(m, dt); bubble(m); st = m.sim.state;
+        if (st.mode === 'air' && pm !== 'air' && st.air) { var cfg = st.air.hop || st.air.rail ? null : trickFor(m, st.air.T), jid = st.air.from && st.air.from.jumpId, pl = { natural: cfg, jumps: {} }; if (jid) pl.jumps[jid] = cfg; m.pilot = cfg ? PARK.rivalAutopilot(PARK, C, pl) : null; m.lastT = st.air.T; m.lastCfg = cfg; }
+        if (isFinite(st.pos[0] + st.pos[1] + st.pos[2] + st.vel[0])) { m.cut = false; draw(m); } else { m.sim.reset(); m.on = false; }
+      } finally { C.focusPark(was); }
+      var ev = m.sim.drain(); for (i = 0; i < ev.length; i++) { e = ev[i];
+        if (e.type === 'crash') { m.falls++; if (o.log) o.log(m, e, clock); }
+        if (e.type === 'trick' && e.rec.quality !== 'crash' && (e.rec.total || e.rec.flips || (e.rec.grabs && e.rec.grabs.length))) { m.tricks++; last = { m: m, rec: e.rec, t: clock }; if (e.rec.kind !== 'rail') { recent.push(last); if (recent.length > 8) recent.shift(); } for (q = 0; q < mates.length; q++) mates[q].say.t = 0; m.say.text = e.rec.name; m.say.t = 2.2; events.push({ type: 'trick', who: m.name, rec: e.rec }); }
+      }
+    }
+    // ---------------------------------------------------------------- the shouts: a few a minute at most, never the same one twice running, fewer as the day goes on
+    var hootT = -99, hootN = 0, hootShape = 0, hoots = [];
+    function shout(m) {
+      while (hoots.length && clock - hoots[0] > 60) hoots.shift(); var st = m.sim.state; st.stoke = 1;
+      if (!m.loud || clock - hootT < 14 || hoots.length >= 2) return; hootT = clock; hoots.push(clock); hootN++; hootShape = (hootShape + 1 + Math.floor(rnd() * 4)) % 6; events.push({ type: 'hoot', who: m.name, k: m.cheerK, shape: hootShape, x: st.pos[0], y: st.pos[1], z: st.pos[2] });
+    }
+    function look(sim) {
+      var st = sim.state, vh = Math.sqrt(st.vel[0] * st.vel[0] + st.vel[2] * st.vel[2]), ox = P.x, os = P.s; P.x = st.pos[0]; P.y = st.pos[1]; P.s = -st.pos[2]; P.v = speed(st); P.vx = st.vel[0]; P.vs = -st.vel[2]; if (vh > 1) { P.hx = st.vel[0] / vh; P.hs = -st.vel[2] / vh; } else { P.hx = -Math.sin(st.heading); P.hs = Math.cos(st.heading); } P.air = st.mode === 'air'; P.park = C.parkAt(P.x, P.s);
+      return Math.abs(P.x - ox) + Math.abs(P.s - os);
+    }
+    function crumb() { var l = crumbs[crumbs.length - 1]; if (!l || Math.pow(l.x - P.x, 2) + Math.pow(l.s - P.s, 2) > 4) { var c = crumbs.length > 40 ? crumbs.shift() : { x: 0, s: 0 }; c.x = P.x; c.s = P.s; crumbs.push(c); } }
+    // a match is a trick that goes by the same name: rotation, way round, axis, switch or not, and the grab. Between skis and a board the names differ (Left, Frontside), so there the turn itself is
+    // compared (rec.call) and the grab by its place on the ski or the board (safety is indy, blunt is stalefish)
+    function gripOf(id) { var B = PARK.boardNames; return B && B.grabOf ? B.grabOf(id) : id; }
+    function matches(r, w) {
+      if (!(r.total || r.flips || (r.grabs && r.grabs.length))) return false; if (r.name === w.name) return true; if (r.sport === w.sport || !r.call || r.call !== w.call || !r.gids || !w.gids || r.gids.length !== w.gids.length) return false;
+      for (var i = 0; i < r.gids.length; i++) if (gripOf(r.gids[i]) !== gripOf(w.gids[i])) return false; return true; }
+    function beats(r, w) { var a = r.total || 0, b = w.total || 0, f = r.flips || 0, g = w.flips || 0, n = r.grabs ? r.grabs.length : 0, q = w.grabs ? w.grabs.length : 0; return (a || f) && f >= g && a >= b + 179 && (n > 0 || !q) && (r.diff || 0) > 1.15 * (w.diff || 0); }
+    var peopleT = 0, api = { mates: mates, events: events, get last() { return last; }, course: C, sees: null, shown: null, around: null, shouts: function () { return hootN; },
+      step: function (dt, sim) {
+        if (!(dt > 0)) return; clock += dt; if (look(sim) > 3 + P.v * dt * 2) { api.gather(sim); return; } if (!P.air) crumb(); if (events.length > 20) events.length = 0;
+        var g = P.park ? null : C.guide(pMem, P.x, P.s, P.hx, P.hs, P.v), i, m; pRun = g ? g.run : null; P.lat = pRun ? latOn(pRun, g.q, P.x, P.s) : null;
+        if (api.around && (peopleT -= dt) <= 0) { peopleT = 0.1; strangers.length = 0; api.around(P.x + P.hx * 14, -(P.s + P.hs * 14), 45, strangers); } else for (i = 0; i < strangers.length; i += 4) { strangers[i] += strangers[i + 2] * dt; strangers[i + 1] += strangers[i + 3] * dt; }
+        var any = false; for (i = 0; i < mates.length; i++) { m = mates[i]; if (m.on && m.dist < 55 && (api.shown ? api.shown(m.b.p[0], m.b.p[1], m.b.p[2]) : !unseen(m.b.p[0], m.b.p[1], m.b.p[2]))) any = true; } alone = any ? 0 : alone + dt; if (!alone) front = null; else if (!front || !front.on || front.gap < 2) { front = null; for (i = 0; i < mates.length; i++) if (mates[i].on && mates[i].gap > 2 && (!front || mates[i].dist < front.dist)) front = mates[i]; }
+        for (i = 0; i < mates.length; i++) { m = mates[i]; if (m.say.t > 0) m.say.t -= dt; if (m.cheerT > 0 && (m.cheerT -= dt) <= 0) shout(m);
+          if (!m.on) { slip(m); continue; }
+          m.acc += dt; if (m.acc >= STEP) { m.len = Math.min(m.acc, 0.1); m.acc = 0; stepMate(m, m.len); }
+          // not in the picture, and not about to be: back in from behind it
+          m.since += dt; var p = m.sim.state.pos, sd = Math.abs((p[0] - P.x) * P.hs - (-p[2] - P.s) * P.hx), away = unseen(p[0], p[1], p[2]), coming = m.since < 2.4 && m.gap > -15 && m.gap < 5 && sd < 6 && m.sim.state.mode !== 'crash'; m.gone = away && P.v > 2 ? (m.gone || 0) + dt : 0; if ((!coming || (alone > 1 && m.since > 0.9)) && m.gone > (m.gap > 3 ? 0.8 : 0.35)) { if (!slip(m)) m.gone -= 0.25; }
+        }
+      },
+      gather: function (sim) {
+        look(sim); crumbs.length = 0; pMem.run = null; pRun = null; last = null; recent.length = 0; crumb(); strangers.length = 0; if (api.around) api.around(P.x + P.hx * 8, -(P.s + P.hs * 8), 25, strangers);
+        var y0 = sim.state.pos[1], T = [[9, 2.7], [8, 3.4], [10.5, 2.4], [7, 4], [12, 2.8], [5.5, 3.2], [13, 3.6], [4, 4]], i, k, m;
+        for (i = 0; i < mates.length; i++) mates[i].on = false;
+        for (i = 0; i < mates.length; i++) { m = mates[i]; for (k = 0; k < T.length && !m.on; k++) { var f = T[k][0] + i * 1.8, r = m.side * T[k][1], x = P.x + P.hx * f + P.hs * r, s = P.s + P.hs * f - P.hx * r; if (C.open.safeSpot(x, s) && !C.open.treeNear(x, s, 1.4) && Math.abs(C.H(x, -s) - y0) < 5 && !taken(m, x, s, 1.7)) { put(m, x, s, P.hx, P.hs, 0); m.mode = 'wait'; m.gone = 0; } } }
+      },
+      _threw: function (r) { recent.length = 0; if (r) recent.push({ m: mates[0], rec: r, t: clock }); },   // for the tests
+      landed: function (r) {
+        if (!r || !(r.points > 0) || r.quality === 'crash' || r.kind === 'butter') return null; var big = clamp(r.points / 900, 0, 1), hit = null, l, i, k;
+        if (r.kind !== 'rail') for (k = recent.length - 1; k >= 0 && !hit; k--) { // the very trick one of them threw in the last while, or clearly more than the latest of them
+          l = recent[k]; if (clock - l.t > 25) break; var same = matches(r, l.rec); if (same || (k === recent.length - 1 && beats(r, l.rec))) { hit = { by: l.m.name, more: !same, bonus: Math.max(50, Math.round(r.points * 0.5 / 5) * 5), name: l.rec.name }; recent.length = 0; big = 1; } }
+        if (hit || r.points >= 350) for (i = 0; i < mates.length; i++) { var m = mates[i]; if (!m.on || m.dist > 60 || m.sim.state.mode === 'crash') continue; m.loud = hit ? m.name === hit.by : big > 0.55 ? i === hootN % 2 : i === hootN % 2 && rnd() < 0.5; m.cheerT = 0.2 + 0.3 * i + 0.15 * rnd(); m.cheerK = 0.45 + 0.55 * big; }
+        return hit;
+      } };
+    return api;
+  };
+
+  // ================================================================ THE VIEW
+  PARK.createCrewView = function (THREE, crew, o) {
+    var scene = o.scene, cam = null, cp = new THREE.Vector3(), V3 = new THREE.Vector3(), M4 = new THREE.Matrix4(), frus = new THREE.Frustum(), sph = new THREE.Sphere(), vel = [0, 0, 0], tagOf = null, tag = null, cv = null, tex = null, txt = '', tagA = 0, spot = { x: 0, z: 0 };
+    var V = crew.mates.map(function (m) { var q = { m: m, grp: new THREE.Group(), rig: null, d: 0, pm: 'ground', trk: { last: null, step: 3 }, sat: false }; q.grp.name = 'crew'; q.grp.visible = false; scene.add(q.grp); return q; });
+    function rigFor(q) { // the light rig: a few skinned meshes, one per material
+      if (q.rig) return q.rig; var g = q.m.gear, r = q.rig = PARK.createSkier(THREE, { gear: g, poles: g.discipline !== 'snowboard', castShadow: !!o.high(), lod: 'low' }); if (r.setOutputEncoding && THREE.sRGBEncoding !== undefined) r.setOutputEncoding('srgb');
+      r.group.scale.setScalar(q.m.size); q.grp.add(r.group); r.group.traverse(function (c) { if (c.name === 'low_lens') c.castShadow = false; }); q.m.cut = true; return r;
+    }
+    crew.sees = function (x, y, z) { if (!cam) return false; sph.center.set(x, y + 0.9, z); sph.radius = 1.7; return frus.intersectsSphere(sph); };
+    crew.shown = function (x, y, z) { if (!cam) return true; V3.set(x, y + 1, z).project(cam); return V3.z < 1 && Math.abs(V3.x) < 0.9 && Math.abs(V3.y) < 0.92; };
+    // what a mate just landed, over his head for a moment: in the world, not on the screen, one at a time, and only where nothing of the page's own is written
+    function showTag(dt) {
+      var q = null, i; for (i = 0; i < V.length; i++) if (V[i].m.say.t > 0 && V[i].grp.visible && V[i].d < 45 && V[i].m.sim.state.mode !== 'crash') q = V[i];
+      var want = 0, h = 0, x, y; if (q) { h = 0.40 + 0.021 * q.d; var g = q.rig.group.position; V3.set(g.x, g.y + 2.05 * q.m.size + 0.1, g.z).project(cam); var W = root.innerWidth, HH = root.innerHeight, px = (V3.x + 1) / 2 * W, py = (1 - V3.y) / 2 * HH, k = HH / (2 * Math.tan(cam.fov * Math.PI / 360) * Math.max(1, q.d)); y = h * k; x = (q.m.say.w || 220) / 64 * y / 2;
+        want = V3.z < 1 && px - x > 2 && px + x < W - 2 && py - y > 2 && py < HH && o.clear(px - x, py - y, px + x, py) ? 1 : 0; }
+      if (q && (tagOf !== q || txt !== q.m.say.text)) { if (tagA > 0.02) want = 0; else { tagOf = q; paint(q.m); } }
+      tagA += clamp((want ? clamp(q.m.say.t / 0.3, 0, 1) : 0) - tagA, -dt * 9, dt * 7); if (!want && q && !o.clear(px - x, py - y, px + x, py)) tagA = 0;
+      if (tag) { tag.visible = tagA > 0.02 && !!tagOf && tagOf.grp.visible; if (tag.visible) { var p = tagOf.rig.group.position, hh = 0.40 + 0.021 * tagOf.d; tag.position.set(p.x, p.y + 2.05 * tagOf.m.size + 0.1, p.z); tag.scale.set(hh * 8, hh, 1); tag.material.opacity = tagA; } }
+    }
+    function paint(m) {
+      if (!tag) { cv = root.document.createElement('canvas'); cv.width = 512; cv.height = 64; tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter; if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding; tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false })); tag.center.set(0.5, 0); tag.renderOrder = 6; scene.add(tag); }
+      txt = m.say.text; var c = cv.getContext('2d'); c.clearRect(0, 0, 512, 64); c.font = '900 40px "Barlow Condensed", "Hanken Grotesk", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = 'rgba(13,26,43,.8)'; c.strokeText(txt, 256, 33, 500); c.fillStyle = '#fff'; c.fillText(txt, 256, 33, 500); m.say.w = Math.min(500, c.measureText(txt).width) + 12; tex.needsUpdate = true;
+    }
+    // a shout: a voice made of a buzz through three moving vowel filters. Six of them, told apart by their tune and their vowels; Juno's lies higher
+    var SHOUTS = [ // [length s, [[time 0..1, pitch], ...], [[first vowel, second], ...] of the two lower filters, times it is said]
+      [0.62, [[0, 1], [0.35, 1.75], [0.6, 1.75], [1, 1.05]], [[380, 800], [900, 1300]], 1], [0.34, [[0, 1.2], [0.4, 1.5], [1, 1.1]], [[600, 750], [1250, 1150]], 2], [0.8, [[0, 1.05], [0.2, 1.5], [0.8, 1.9], [1, 1.6]], [[330, 420], [800, 1000]], 1],
+      [0.45, [[0, 1.5], [0.3, 1.6], [1, 0.95]], [[700, 420], [1200, 900]], 1], [0.26, [[0, 1.3], [0.5, 1.7], [1, 1.5]], [[450, 700], [1000, 1700]], 3], [0.7, [[0, 1.3], [0.5, 1.2], [1, 0.9]], [[500, 380], [1700, 2100]], 1]];
+    function hoot(e) {
+      var A = o.audio && o.audio(); if (!A || !A.ctx || !A.bus) return; try {
+        var c = A.ctx, S = SHOUTS[e.shape % 6], f = (e.who === 'Juno' ? 400 : 235) * (0.95 + 0.1 * Math.random()), d = Math.sqrt(Math.pow(e.x - cp.x, 2) + Math.pow(e.y - cp.y, 2) + Math.pow(e.z - cp.z, 2)), n, pk = clamp(0.24 * e.k * 9 / (6 + d), 0.015, 0.24);
+        for (n = 0; n < S[3]; n++) { var L = S[0] * (0.9 + 0.2 * e.k), t = c.currentTime + 0.01 + n * L * 1.15, out = c.createGain(), src = c.createOscillator(), vib = c.createOscillator(), vg = c.createGain(); src.type = 'sawtooth'; S[1].forEach(function (p, i) { if (i) src.frequency.linearRampToValueAtTime(f * p[1], t + L * p[0]); else src.frequency.setValueAtTime(f * p[1], t); }); vib.frequency.value = 7; vg.gain.value = f * 0.025; vib.connect(vg); vg.connect(src.frequency);
+          S[2].concat([[2600, 2800]]).forEach(function (b, i) { var q = c.createBiquadFilter(), g = c.createGain(); q.type = 'bandpass'; q.Q.value = 5 + i; q.frequency.setValueAtTime(b[0], t); q.frequency.linearRampToValueAtTime(b[1], t + L * 0.6); g.gain.value = [1, 0.55, 0.14][i]; src.connect(q); q.connect(g); g.connect(out); });
+          out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(pk, t + 0.05); out.gain.setValueAtTime(pk, t + L * 0.6); out.gain.exponentialRampToValueAtTime(0.0001, t + L + 0.1); out.connect(A.bus); src.start(t); vib.start(t); src.stop(t + L + 0.12); vib.stop(t + L + 0.12); src.onended = function () { this.disconnect(); }; }
+        api.hoots++; } catch (x) {}
+    }
+    function snow(q, W) { // what he throws up and the line he leaves
+      var m = q.m, st = m.sim.state, sp = m.speed, vw = W.view, ground = st.mode === 'ground', deep = st.sinkD || 0; if (vw && vw.guest) vw.guest(q.trk, st.pos[0], st.pos[2], st.heading, ground && sp > 0.6, deep, m.gear.discipline === 'snowboard');
+      if (!W.spray || q.d > 70) { q.pm = st.mode; return; } var h = Math.sqrt(st.vel[0] * st.vel[0] + st.vel[2] * st.vel[2]) || 1, tx = st.vel[0] / h, tz = st.vel[2] / h, dt = m.len;
+      if (q.pm === 'air' && ground && sp > 3) { vel[0] = st.vel[0] * 0.25; vel[1] = 2.4; vel[2] = st.vel[2] * 0.25; W.spray(st.pos, vel, deep > 0.1 ? 0.55 : 0.4, deep > 0.1 ? 'powder' : 'land'); }
+      else if (ground && sp > 3) { var lg = (st.latS || 0) / 9.81, s = lg > 0 ? 1 : -1, b = st.brake || 0, k;
+        if (deep > 0.07) { k = clamp(Math.abs(lg) / 0.5, 0, 1); if (Math.random() < dt * (2.5 + 22 * k + 14 * b)) { vel[0] = tx * sp * 0.2 - tz * s * (1.5 + 5 * k); vel[1] = 0.8 + 1.4 * k + 2 * deep; vel[2] = tz * sp * 0.2 + tx * s * (1.5 + 5 * k); W.spray(st.pos, vel, clamp(0.08 + 0.45 * k + 0.5 * deep * k, 0, 0.5), 'powder'); } }
+        else { k = clamp((Math.abs(lg) - 0.22) / 0.55, 0, 1); if (k > 0 && Math.random() < k * dt * 40) { vel[0] = tx * sp * 0.25 - tz * s * (1.5 + 3 * k); vel[1] = 0.9 + k; vel[2] = tz * sp * 0.25 + tx * s * (1.5 + 3 * k); W.spray(st.pos, vel, 0.2 + 0.4 * k, 'carve'); } if (b > 0.15 && Math.random() < b * dt * 40) { vel[0] = tx * sp * 0.5; vel[1] = 1.4; vel[2] = tz * sp * 0.5; W.spray(st.pos, vel, 0.3 + 0.3 * b, 'brake'); } } }
+      q.pm = st.mode;
+    }
+    var api = { hoots: 0, rigs: V, tag: function () { return tag && tag.visible ? { text: txt, a: tagA, p: tag.position, s: tag.scale } : null; },
+      update: function (dt, camera, world) {
+        cam = camera; camera.updateMatrixWorld(); cp.setFromMatrixPosition(camera.matrixWorld); M4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frus.setFromProjectionMatrix(M4); var i, e;
+        for (i = 0; i < V.length; i++) { var q = V[i], m = q.m; q.sat = false; if (!m.on || !m.pose) { q.grp.visible = false; q.trk.last = null; continue; }
+          var r = rigFor(q), g = r.group, al = clamp(m.acc / m.len, 0, 1), A = m.a, B = m.b, w = 1 - al, sg = A.q[0] * B.q[0] + A.q[1] * B.q[1] + A.q[2] * B.q[2] + A.q[3] * B.q[3] < 0 ? -al : al; g.position.set(B.p[0], B.p[1], B.p[2]); g.quaternion.set(B.q[0], B.q[1], B.q[2], B.q[3]);
+          if (m.fresh || !q.grp.visible) { if (m.cut || !q.grp.visible) { q.trk.last = null; r.snap(m.pose); } else r.update(m.pose, m.len); m.pivot = r.pivotY; if (m.fresh && world) snow(q, world); m.fresh = false; }
+          g.position.set(A.p[0] * w + B.p[0] * al, A.p[1] * w + B.p[1] * al, A.p[2] * w + B.p[2] * al); g.quaternion.set(A.q[0] * w + B.q[0] * sg, A.q[1] * w + B.q[1] * sg, A.q[2] * w + B.q[2] * sg, A.q[3] * w + B.q[3] * sg).normalize();
+          q.d = Math.sqrt(Math.pow(g.position.x - cp.x, 2) + Math.pow(g.position.y - cp.y, 2) + Math.pow(g.position.z - cp.z, 2)); q.grp.visible = q.d > 1.6; }
+        showTag(dt); while ((e = crew.events.shift())) if (e.type === 'hoot') hoot(e);
+      },
+      // on a lift with the player: the seats beside him on a chair, in line behind him on a T-bar, inside on the gondola
+      seat: function (kind, P, rx, ry, rz, pose, dt, bar) {
+        if (tag) tag.visible = false; tagA = 0; crew.events.length = 0;
+        for (var i = 0; i < V.length; i++) { var q = V[i], m = q.m; m.say.t = 0; m.cheerT = 0; q.trk.last = null; if (kind === 'gondola' || (kind === 'double' && i && !bar(i, spot))) { q.grp.visible = false; q.sat = false; continue; } var r = rigFor(q), g = r.group; q.grp.visible = true;
+          if (kind === 'tbar') { bar(i, spot); g.position.set(spot.x, spot.y, spot.z); g.rotation.set(spot.pitch, spot.yaw, 0, 'YXZ'); } else if (kind === 'double' && i) { g.position.set(spot.x, spot.y + 0.46 * (1 - m.size), spot.z); g.rotation.set(rx, spot.yaw, -rz, 'YXZ'); } else { var u = kind === 'double' ? -0.52 : m.side * o.seatW, c = Math.cos(ry), s = Math.sin(ry), dn = 0.46 * (1 - m.size); g.position.set(P.x + c * u, P.y + dn, P.z - s * u); g.rotation.set(rx, ry, rz, 'YXZ'); }
+          if (!q.sat) { r.snap(pose); q.sat = true; } else r.update(pose, dt); }
+      },
+      hide: function () { V.forEach(function (q) { q.grp.visible = false; q.sat = false; q.trk.last = null; q.m.cut = true; }); if (tag) tag.visible = false; tagA = 0; },
+      dispose: function () { V.forEach(function (q) { scene.remove(q.grp); if (q.rig && q.rig.dispose) q.rig.dispose(); q.rig = null; }); if (tag) { scene.remove(tag); tex.dispose(); tag.material.dispose(); tag = null; } crew.sees = crew.shown = crew.around = null; V.length = 0; } };
     return api;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -37026,7 +37379,10 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       else { var g = [14, 18, 10, 24, 30], k, ok = null; for (k = 0; k < g.length && !ok; k++) if (C.open.safeSpot(top.x - 5, top.s + g[k])) ok = { x: top.x - 5, s: top.s + g[k] }; if (!ok) ok = C.open.respawn(top.x, top.s + 14); S.placeAt(ok.x, ok.s, undefined, undefined, 3); }
       cut(); left = { l: l };
     }
-    function cut() { var s = o.sim(), v = s.view(o.skier.pivotY); if (W.people) { W.people.mine = null; W.people.warp(s.state.pos[0], s.state.pos[2]); } if (o.skier.snap) o.skier.snap(v.pose); o.place(v); o.resetCam(v); W.settle(o.camera); o.blink(); }
+    function cut() { var s = o.sim(), v = s.view(o.skier.pivotY); if (W.people) { W.people.mine = null; W.people.warp(s.state.pos[0], s.state.pos[2]); } if (o.skier.snap) o.skier.snap(v.pose); o.place(v); o.resetCam(v); W.settle(o.camera); o.blink(); if (o.crew()) o.crew().gather(); }
+    function next(i, o2) { // the chair behind his: where its rider sits, or false while it is not loaded yet
+      var F = W.lifts, l = ride.l, d = ride.r1 - F.gap(l); if (d < 5) return false; F.at(l, d, 1, Q); o2.x = Q.x - Math.sin(Q.yaw) * 0.34; o2.y = Q.y - 3.16; o2.z = Q.z - Math.cos(Q.yaw) * 0.34; o2.yaw = Q.yaw; return true; }
+    function behind(i, o2) { var F = W.lifts, l = ride.l, d = Math.max(0.5, ride.r1 - 7 * (i + 1)); F.at(l, d, 1, Q); var ax = -Math.sin(Q.yaw), az = -Math.cos(Q.yaw); o2.x = Q.x + ax * 0.28; o2.y = Q.gy; o2.z = Q.z + az * 0.28; o2.yaw = Q.yaw; o2.pitch = Math.atan2(C.H(Q.x + ax * 0.8, Q.z + az * 0.8) - C.H(Q.x - ax * 0.8, Q.z - az * 0.8), 1.6); }
     var mode = { id: 'lift', enter: function () { doc.body.classList.add('lift'); }, exit: function () { doc.body.classList.remove('lift'); if (ride) { W.lifts.speed(ride.l, null); ride = null; $('ride').classList.remove('show'); } },
       frame: function (dt) {
         if (!ride) return false; var r = ride, F = W.lifts, l = r.l, tb = l.kind === 'tbar', gon = l.kind === 'gondola', K = F.kind(l), len = r.end - r.d0; r.t += dt;
@@ -37034,10 +37390,11 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         var vMax = tb ? 11 : gon ? 19 : 15, d = r.d0 + F.move(l) + r.v * dt, togo = r.end - d; r.v += (Math.min(vMax, 2.5 + Math.max(0, togo) * 0.42) - r.v) * Math.min(1, dt * 0.9); F.speed(l, r.v);
         var LAST = tb ? 48 : 95; if (!r.cut && togo > LAST + 60 && r.t > (tb ? 9 : 12)) { r.cut = true; F.start(l, r.end - LAST); r.d0 = r.end - LAST; r.full = len; r.t = 12; r.cam = false; o.blink(); d = r.d0; r.settle = true; }
         var ph = o.input, lx = ph && Math.abs(ph.steer || 0) > 0.1 ? ph.steer : 0; r.look += ((lx * 1.5) - r.look) * Math.min(1, dt * 3);
-        F.at(l, d, 1, P); if (W.people) { me.on = false; W.me = me; W.people.mine = { id: l.id, d: d }; } r.sway = 0.03 * Math.sin(r.t * 1.3); var yaw = P.yaw, port = root.innerHeight > root.innerWidth, H = o.holder, pose, up = Math.atan(P.grade);
+        r.r1 = d; F.at(l, d, 1, P); if (W.people) { me.on = false; W.me = me; W.people.mine = { id: l.id, d: d, w: o.crew() ? 9 : 0.75, d2: o.crew() && l.seats === 2 && !tb ? d - F.gap(l) : -99 }; } r.sway = 0.03 * Math.sin(r.t * 1.3); var yaw = P.yaw, port = root.innerHeight > root.innerWidth, H = o.holder, pose, up = Math.atan(P.grade);
         if (tb) { var fx = -Math.sin(yaw), fz = -Math.cos(yaw), g0 = C.H(P.x - fx * 0.8, P.z - fz * 0.8), g1 = C.H(P.x + fx * 0.8, P.z + fz * 0.8); pose = { mode: 'ride', time: r.t, tow: 1, crouch: 0.1, lean: Math.sin(r.t * 1.6) * 0.06, gforce: 1 }; H.position.set(P.x + fx * 0.28, P.gy, P.z + fz * 0.28); H.rotation.set(Math.atan2(g1 - g0, 1.6), yaw, 0, 'YXZ'); if (W.track) W.track(P.x, P.z, yaw, true); W.shadow(P.x, P.gy + 0.95, P.z, yaw, 0); H.visible = true; }
-        else { pose = { mode: 'ride', time: r.t, sit: 1, crouch: 0, lean: 0, gforce: 1 }; var hipD = 2.54 + 0.62; H.position.set(P.x, P.y - hipD, P.z); H.rotation.set(-0.10 + r.sway, yaw, 0, 'YXZ'); H.position.x += Math.sin(yaw) * -0.34; H.position.z += Math.cos(yaw) * -0.34; H.visible = !gon; if (o.view().hideRiderShadow) o.view().hideRiderShadow(); }
+        else { pose = { mode: 'ride', time: r.t, sit: 1, crouch: 0, lean: 0, gforce: 1 }; var hipD = 2.54 + 0.62; H.position.set(P.x, P.y - hipD, P.z); H.rotation.set(-0.10 + r.sway, yaw, 0, 'YXZ'); H.position.x += Math.sin(yaw) * -0.34; H.position.z += Math.cos(yaw) * -0.34; if (l.seats === 2 && l.kind === 'chair' && o.crew()) { H.position.x += Math.cos(yaw) * 0.26; H.position.z -= Math.sin(yaw) * 0.26; } H.visible = !gon; if (o.view().hideRiderShadow) o.view().hideRiderShadow(); }
         o.skier.update(pose, dt);
+        if (o.crew()) o.crew().seat(l.kind === 'chair' && l.seats < 3 ? 'double' : l.kind, H.position, H.rotation.x, yaw, H.rotation.z, pose, dt, l.kind === 'chair' ? next : behind);   // (round 23: the crew rides up too: beside him on a chair, in line behind him on a T-bar; on a two-seat chair one beside him, the other on the next chair)
         // the view: beside and a little ahead of the chair looking back across the mountain, swinging slowly round; the stick turns it
         var a = yaw + (tb ? 0.55 : 2.15 - 0.9 * smooth(0, 14, r.t)) + r.look, dist = (tb ? 6.2 : gon ? 11 : 6.6) * (port ? 1.12 : 1), hy = tb ? P.gy + 1.1 : P.y - (gon ? 2.4 : 2.2); V3.set(P.x + Math.sin(a) * dist, hy + (tb ? 1.7 : 1.5 + 0.5 * Math.sin(r.t * 0.3)), P.z + Math.cos(a) * dist); V3.y = Math.max(V3.y, C.H(V3.x, V3.z) + 1.2);
         if (!r.cam) { camP.copy(V3); camL.set(P.x, hy, P.z); r.cam = true; } else { var k = 1 - Math.exp(-dt * 7); camP.x += (V3.x - camP.x) * k; camP.y += (V3.y - camP.y) * k; camP.z += (V3.z - camP.z) * k; camL.x = P.x; camL.y += (hy - camL.y) * k; camL.z = P.z; }
@@ -38827,12 +39184,12 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   function num(n) { return Math.round(n).toLocaleString('en-US'); }
 
   // ------------------------------------------------------------------ settings (one place, kept by the page)
-  var SET = { tod: 'live', sound: '1', haptics: '1', hints: '0', quality: 'auto', lefty: '0', btn: 'm', zoom: '0', trail: '1' }; // zoom: the camera's auto zoom (trick framing in the air, wider lens with speed), off unless the player turns it on
-  var SET_OK = { tod: ['live', 'dawn', 'midday', 'golden', 'night'], sound: ['1', '0'], haptics: ['1', '0'], hints: ['1', '0'], quality: ['auto', 'high', 'low'], lefty: ['0', '1'], btn: ['s', 'm', 'l'], zoom: ['1', '0'], trail: ['0', '1'] };
+  var SET = { tod: 'live', sound: '1', haptics: '1', hints: '0', quality: 'auto', lefty: '0', btn: 'm', zoom: '0', trail: '1', crew: '1' }; // zoom: the camera's auto zoom (trick framing in the air, wider lens with speed), off unless the player turns it on
+  var SET_OK = { tod: ['live', 'dawn', 'midday', 'golden', 'night'], sound: ['1', '0'], haptics: ['1', '0'], hints: ['1', '0'], quality: ['auto', 'high', 'low'], lefty: ['0', '1'], btn: ['s', 'm', 'l'], zoom: ['1', '0'], trail: ['0', '1'], crew: ['1', '0'] };
   var TOD = { dawn: 6.6, midday: 12.5, golden: 17.7, night: 23 }, BTN = { s: 0.86, m: 1, l: 1.14 };
   function loadSettings() {
     for (var k in SET_OK) { var v = store('parklaps.' + k); if (v !== null && SET_OK[k].indexOf(v) >= 0) SET[k] = v; }
-    SET.sound = SET.sound === '1'; SET.haptics = SET.haptics === '1'; SET.hints = SET.hints === '1'; SET.lefty = SET.lefty === '1'; SET.zoom = SET.zoom === '1'; SET.trail = SET.trail === '1';
+    SET.sound = SET.sound === '1'; SET.haptics = SET.haptics === '1'; SET.hints = SET.hints === '1'; SET.lefty = SET.lefty === '1'; SET.zoom = SET.zoom === '1'; SET.trail = SET.trail === '1'; SET.crew = SET.crew === '1';
   }
   function setVal(k) { var v = SET[k]; return v === true ? '1' : v === false ? '0' : v; }
   function applySettings(changed) {
@@ -39349,7 +39706,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   }
   function setSetting(k, v) {
     if (!SET_OK[k] || SET_OK[k].indexOf(v) < 0) return;
-    store('parklaps.' + k, v); SET[k] = k === 'sound' || k === 'haptics' || k === 'hints' || k === 'lefty' || k === 'zoom' || k === 'trail' ? v === '1' : v; // (round 15: zoom was left as the string '0', which is true: turned off in Settings it stayed on until the next launch)
+    store('parklaps.' + k, v); SET[k] = k === 'sound' || k === 'haptics' || k === 'hints' || k === 'lefty' || k === 'zoom' || k === 'trail' || k === 'crew' ? v === '1' : v; // (round 15: zoom was left as the string '0', which is true: turned off in Settings it stayed on until the next launch)
     applySettings(k); if (k === 'haptics') buzz(20);
   }
   function hintsOn() { return SET.hints; }
@@ -39525,13 +39882,34 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   // is ridden), the trail map (in place of the mountain tools button) and the lap.
   var mtn = null;
   function bindMountain() {
-    mtn = PARK.createMountainUI({ trailOn: function () { return !!SET.trail; }, THREE: THREE, camera: camera, holder: holder, input: input, get skier() { return skier; }, sim: function () { return sim; }, world: function () { return world; }, view: function () { return world.view || {}; },
+    mtn = PARK.createMountainUI({ crew: function () { return crewNow(); }, trailOn: function () { return !!SET.trail; }, THREE: THREE, camera: camera, holder: holder, input: input, get skier() { return skier; }, sim: function () { return sim; }, world: function () { return world; }, view: function () { return world.view || {}; },
       setMode: setMode, pause: function (p) { releaseTouches(); paused = !!p; if (audio.ctx) { try { p ? audio.ctx.suspend() : audio.ctx.resume(); } catch (e) {} } }, note: note, blink: blink, tap: tap, esc: esc, num: num, buzz: buzz, setFov: setFov, touch: function () { return touchMode; },
       place: placeSkier, resetCam: function (v) { cam.init = false; zoneNow = ''; try { updateCamera(0, v, null); } catch (e) {} cam.init = false; },
       started: function () { if (!started) startRun(true); if (sim.state.run === 'ready') input.go = false; },
       best: function (sc) { if (sc > (bests.mountain || 0)) { bests.mountain = best = sc; store('parklaps.best.mountain', sc); } return bests.mountain || sc; } });
     window.__park.mtn = mtn;
   }
+  // (round 23) the crew: two friends who ride the Mountain with the player (src/crew.js). Made when first needed, gone with the course or when Settings > Crew is off
+  var crewO = null;
+  function crewNow() {
+    if (!SET.crew || !onMtn() || !PARK.createCrew) { crewDrop(); return null; }
+    var coat = gear && gear.jacket ? gear.jacket.color : null; if (crewO && (crewO.course !== course || crewO.quality !== quality || crewO.coat !== coat)) crewDrop();   // (a new jacket from the locker: theirs are picked away from it again)
+    if (!crewO) { var c = PARK.createCrew(course, { avoid: coat }); if (!c) return null;
+      c.around = function (x, z, r, out) { if (world.people) world.people.around(x, z, r, out); };
+      crewO = { course: course, quality: quality, coat: coat, brain: c, view: PARK.createCrewView(THREE, c, { scene: scene, high: function () { return quality === 'high'; }, seatW: 0.60, clear: crewClear, audio: function () { return SET.sound ? audio : null; } }),
+      gather: function () { crewO.view.hide(); c.gather(sim); }, seat: function (a, b, d, e, f, g, h, i) { crewO.view.seat(a, b, d, e, f, g, h, i); } }; c.gather(sim); }
+    if (world.people) world.people.crew = crewO.brain.mates;
+    if (window.__park) window.__park.crew = crewO; return crewO;
+  }
+  function crewDrop() { if (!crewO) return; crewO.view.dispose(); if (world && world.people) world.people.crew = null; crewO = null; window.__park.crew = null; }
+  // the trick name over a friend's head keeps off what the page writes: the score and the trail guide at the top left, the buttons at the top right, the trick call and the notes in the middle
+  var crewR = null, crewRT = 0;
+  function crewClear(l, t, r, b) {
+    if (!crewR || simT - crewRT > 0.5 || simT < crewRT) { crewRT = simT; crewR = ['trail', 'scoreBox', 'btnPause', 'btnSession', 'speedBox', 'strip'].map(function (id) { var e = $(id), q = e && e.offsetParent !== null ? e.getBoundingClientRect() : null; return q && q.width > 0 ? [q.left - 4, q.top - 4, q.right + 4, q.bottom + 4] : null; }); var c = $('call').getBoundingClientRect(), a = $('air').getBoundingClientRect(); crewR.call = [c.left, Math.min(c.top, a.top), c.right, c.bottom + 26]; }
+    for (var i = 0; i < crewR.length; i++) { var q = crewR[i]; if (q && l < q[2] && r > q[0] && t < q[3] && b > q[1]) return false; }
+    q = crewR.call; return !((callT > 0 || toastT > 0 || sim.state.mode === 'air') && t < q[3] && b > q[1]);
+  }
+  function crewTick(dt) { var c = crewNow(); if (!c) return; try { c.brain.step(dt, sim); c.view.update(dt, camera, world); } catch (e) { modFault('crew', e); } }
   function onMtn() { return !!(course && course.mountain && mtn && !heli); }
   function bindModes() {
     if (PARK.attachSnowmo) { try { snowmo = PARK.attachSnowmo(window.__park, { load: function (k) { return loadJSON('parklaps.snowmo.' + k, null); }, save: function (k, v) { store('parklaps.snowmo.' + k, JSON.stringify(v)); } }) || null; } catch (e) { snowmo = null; } }
@@ -40462,7 +40840,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         txt = a.frac < 0.02 || slow ? 'Slow' : a.side ? 'Off line' : e > heavy * 0.95 ? 'Fast' : 'Speed is good'; setCls('gLow', 'bal', false);
       }
       hudCache.lowTxt = txt; setText('lowTxt', txt);
-      f = Math.round(f * 220); if (hudCache.lowF !== f / 220) { hudCache.lowF = f / 220; $('lowDot').style.transform = 'translateX(' + f + 'px)'; }
+      f = Math.round(f * 200) / 200; if (hudCache.lowF !== f) { hudCache.lowF = f; $('lowDot').style.left = f * 100 + '%'; } // (percent: the bar is 220, 190 or 160 px wide)
     }
     // in the air: the grab and its tweak, and out of the pipe how high above the lip (colored when there is no air left to finish the rotation).
     // No live rotation count: the call after the landing names the rotation.
@@ -40601,7 +40979,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         var r = e.rec;
         if (r.quality === 'crash') continue;
         // the call: its name, what it paid, its style score and the reasons for it (the full list is on the run card)
-        if (r.points > 0) { callout(r.name, '+' + num(r.points), r.quality === 'sketchy' || r.repeat ? 'sketchy' : 'clean', r.kind === 'butter' ? 1.3 : 2.1, r.style, reasons(r)); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
+        var cm = onMtn() && crewO ? crewO.brain.landed(r, st) : null; if (cm) { st.score += cm.bonus; r.matched = cm.by; }   // (round 23: the trick a friend just threw, thrown back at him, pays half again)
+        if (r.points > 0) { callout(r.name, '+' + num(r.points + (cm ? cm.bonus : 0)), r.quality === 'sketchy' || r.repeat ? 'sketchy' : 'clean', r.kind === 'butter' ? 1.3 : 2.1, r.style, cm ? (cm.more ? 'One up on ' : 'Matched ') + cm.by + '  ·  ' + reasons(r) : reasons(r)); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
         else if (r.repeat) callout(r.name, '+0', 'sketchy', 1.6, r.style, reasons(r)); // (round 17: a repeat is called, so a trick that pays nothing says why; it was silent)
         if (r.kind === 'butter') { tick(600); continue; }
         var hit = clamp(0.25 + r.efh / 2.5, 0.2, 1);
@@ -40640,9 +41019,10 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   // ------------------------------------------------------------------ frame
   function frame(dt, forced) {
     if (mtn && mtn.loading()) { mtn.step(forced ? 1e4 : 24); if (mtn.loading()) return; driveTime(0); cam.init = false; updateCamera(dt, sim.view(skier.pivotY), null); world.prewarm(camera); }
-    if (rp16 && rp16.on) { rp16.frame(dt); return; } // (round 16) the replay viewer has the picture: the ride behind it waits
+    if (crewO && (!onMtn() || crewO.course !== course)) crewDrop();
+    if (rp16 && rp16.on) { if (crewO) crewO.view.hide(); rp16.frame(dt); return; } // (round 16) the replay viewer has the picture: the ride behind it waits
     readInput();
-    if (lockerOn) { frameLocker(dt); return; }
+    if (lockerOn) { if (crewO) crewO.view.hide(); frameLocker(dt); return; }
     if (extMode && extMode.frame) { // a mode that drives input, camera and HUD itself (frozen behind a drawer); returning false hands the frame back to the ride
       var em = extMode, owns = true;
       if (!(paused && !forced)) { try { owns = em.frame(dt, input) !== false; em.errs = 0; } catch (err) { modFault(em.id + '.frame', err); em.errs = (em.errs || 0) + 1; if (em.errs > 20) { em.errs = 0; dropMode(em); return; } } }
@@ -40665,7 +41045,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       skier.update(v.pose, dt);
       v = sim.view(skier.pivotY); placeSkier(v); record(v, st.mode);
       railBtnNow = v.railBtn === 'foot' || v.railBtn === 'press' ? v.railBtn : ''; // round 16: rail button. What the Brake button does on this rail (view().railBtn; a sim without the field: Brake as before)
-      handleEvents(); if (onMtn()) { mtn.tick(dt); if (mtn.riding() || mtn.mapOpen()) return; }
+      handleEvents(); if (onMtn()) { crewTick(dt); mtn.tick(dt); if (mtn.riding() || mtn.mapOpen()) return; }
       var h = sim.hud(); PACE.lip = h.approach && h.approach.lip ? h.approach.tLip : 9;
       // effects
       var com = st.mode === 'ground' || st.mode === 'rail' ? [st.pos[0] + st.up[0] * COM, st.pos[1] + st.up[1] * COM, st.pos[2] + st.up[2] * COM] : st.pos;
