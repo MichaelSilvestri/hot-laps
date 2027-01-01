@@ -5842,7 +5842,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
           var ra = C.railAtS(r, clamp(s, r.s0, r.s1));
           if (ra && fy <= ra.y + 0.03 && fy >= ra.y - 0.1) {
             var rup = M.norm(M.sub([0, 1, 0], M.scale(ra.dir, ra.dir[1])));
-            if (M.dot(v, rup) <= 0.3) return { t: t, rail: r, pos: p, vel: v, s: s, n: rup }; // same test as tryRailLock: not while still rising past it
+            if (M.dot(v, rup) <= 0.3 && (!r.fr || jibCatch(r, v))) return { t: t, rail: r, pos: p, vel: v, s: s, n: rup }; // same test as tryRailLock: not while still rising past it
           }
         }
         if (t > 0.04) {
@@ -5915,6 +5915,28 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function flipIntent(a) { var z = stickZone(-(st.inS || 0), st.inP || 0, false), zone = z === 'flip' || z === 'off'; a.lipFlip = zone && a.wind >= 0.2; a.flipWait = zone && !a.lipFlip; a.flipHold = 0; }
     function windCaps(a, w) { a.wind = w; a.sCap = lerp(S_LO, S_HI, w) * HND.spin; a.fCap = lerp(F_LO, F_HI, w); a.spinCap = S_AIR; a.flipCap = F_AIR; }
     function clearCrouch() { st.piv = null; st.crouch = 0; st.crouchT = 0; st.jumpWas = false; st.wind = 0; st.windKeep = 0; st.pivotT = 0; st.approach = null; st.apprTimer = 0; }
+    // (round 23) the jibs of the Mountain's runs (r.fr) are met at anything from 6 to 25 m/s, so the way onto one is worked out, not tried. The flight off the ramp is looked down for the time at
+    // which it comes down on the jib with the least help, near JIB_T0 s if it can be (popped: JIB_T1 to JIB_T2 by how hard). The help is small and has a limit: JIB_DV m/s in all (1.5 with what the ease and the drag add, as it is measured), up, down and
+    // across together. The part across is eased in over JIB_EASE s, only as much as brings the feet over the jib, and it never turns him back the way he came from. A pop is the rider's own push:
+    // it may be as soft as it takes. Whoever comes in too steep or too far off for that gets no help, flies past and lands on the snow; and a jib only catches skis that go nearly its way (jibCatch).
+    var JIB_T0 = 0.3, JIB_T1 = 0.32, JIB_T2 = 0.5, JIB_IN = 0.72, JIB_DV = 1.22, JIB_EASE = 0.12, OFF_T = 0.2, JIB_ANG = Math.tan(8.5 * DEG);
+    function jibCatch(r, v) { var f = r.fr; return Math.abs(v[0] * f.ds + v[2] * f.dx) <= JIB_ANG * Math.max(1, v[0] * f.dx - v[2] * f.ds); }
+    function jibOf(reach, band) { var r = C.rails.length ? railAhead(reach, band) : null; return r && r.fr ? r : null; }
+    function jibLip() { // at the end of a jib's ramp, on its line: he steps off the snow there, whatever the skis would still hold on to
+      if (st.bt || st.pivotT > 0) return false; var r = jibOf(0.02 + 0.012 * M.len(st.vel), 1.3); return !!r && railAligned(r, 30) && M.len(st.vel) > 3; }
+    function stepOnto(a, r, k) {
+      var f = r.fr, L = Math.max(0, railUp(r)), v = st.vel.slice(), vA = Math.max(2, v[0] * f.dx - v[2] * f.ds), vX = v[0] * f.ds + v[2] * f.dx, sIn = k > 0.2 ? M.smooth(0.4, 0.8, Math.abs(st.inS || 0)) : 0;
+      var T0 = (k > 0.05 ? lerp(JIB_T1, JIB_T2, clamp(k, 0, 1)) : JIB_T0) + 0.2 * sIn, own = PH.POP_MAX * k * st.up[1], y0 = st.pos[1] - LEG * st.up[1], u0 = railSide(r) - LEG * (st.up[0] * f.ds + st.up[2] * f.dx), half = 0.7 * r.lockHalf, best = null, bc = 1e9, T, d, ra, dy, dx, u, c, vn, pr, tries = [];
+      for (T = 0.18; T < 1.3; T += 0.025) { // (own: what the pop put in, which may be taken back; a spin called at the pop is given the air for it)
+        d = vA * T * (1 - 0.5 * PH.K_AIR * vA * T) - L; if (d < 0.3) continue; if (d > JIB_IN * r.len) break; ra = C.railAtS(r, clamp(f.s + f.ds * d, r.s0, r.s1)); if (!ra) continue;
+        dy = (ra.y - y0) / T + 0.5 * G * T - v[1]; if (dy < 0) dy = Math.min(0, dy + own);
+        u = u0 + vX * T; dx = u > half ? (half - u) / (T - JIB_EASE / 2) : u < -half ? (-half - u) / (T - JIB_EASE / 2) : 0; if (dx * vX < 0 && Math.abs(dx) > Math.abs(vX)) continue;
+        vn = Math.abs(vX + dx) - 0.95 * JIB_ANG * vA; if (vn > 0) { if (dx * vX > 0) continue; dx -= sgn(vX) * vn; if (Math.abs(u0 + vX * T + dx * (T - JIB_EASE / 2)) > r.lockHalf) continue; }
+        c = Math.sqrt(dx * dx + dy * dy); if (c > JIB_DV) continue; tries.push([c + 2.2 * Math.abs(T - T0), T, dx, (ra.y - y0) / T + 0.5 * G * T]); }
+      tries.sort(function (p, q) { return p[0] - q[0]; });
+      for (c = 0; c < tries.length && c < 6; c++) { T = tries[c]; st.vel = [v[0] + f.ds * T[2], T[3], v[2] + f.dx * T[2]]; pr = predictFlight(st.pos, st.vel); if (pr.rail === r && pr.t > 0.6 * T[1]) { st.vel = [v[0], T[3], v[2]]; a.jibDX = T[2]; return pr; } }
+      a.aim = null; st.vel = v; return predictFlight(st.pos, st.vel);
+    }
     function takeoff(kind, strength) {
       if (st.ext) { st.pos[1] += st.ext; st.ext = 0; } // legs reaching down after the snow: the body is that much higher
       var s = -st.pos[2], sp = M.len(st.vel), j = jumpAt(s, st.pos[0]);
@@ -5925,7 +5947,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       a.from = { heading: st.heading, sw: st.sw, up: st.up.slice(), s: s, x: st.pos[0], y: st.pos[1], jumpId: null, lipS: null, speed: sp };
       st.mode = 'air'; st.pos = M.addScaled(st.pos, st.up, LEG); a.y0 = st.pos[1];
       var pr = predictFlight(st.pos, st.vel);
-      var aimR = kind !== 'hop' ? railAhead(7, 1.5) : null;
+      var aimR = kind !== 'hop' ? railAhead(7, 1.5) || jibOf(strength > 0.05 ? Math.max(9, 0.8 * sp) : 3, 1.9) : null;
       // (v8: only for a rider who is lined up for it or is really in the air: a short air off a bump while crossing in front of a rail or box at an angle
       // is not drawn sideways onto it)
       var nearRl = !j && kind !== 'hop' ? aimR || railAhead(RAIL_AP_S, RAIL_AP_X) : null; // (round 15: any rail or box whose ramp this is, lined up or not: see a.railAp below)
@@ -5935,6 +5957,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         // the legs give the hop it takes to get the skis up and across.
         a.aim = aimR;
         var vs = Math.max(2, -st.vel[2]), tOn = Math.max(0.2, (aimR.s0 + 0.6 - s) / vs);
+        if (aimR.fr) { a.jibPop = kind === 'pop'; pr = stepOnto(a, aimR, strength || 0); } else {   // (round 23: a jib of the run has its own way of being stepped onto)
         st.vel[0] = clamp((aimR.x - st.pos[0]) / tOn, -3.5, 3.5);
         pr = predictFlight(st.pos, st.vel);
         var okOn = function (q) { return q.rail === aimR && q.t >= (aimR.kind === 'rail' ? 0.17 : 0.08); };
@@ -5950,6 +5973,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
             if (pr.rail === aimR && pr.t > bestT) { bestT = pr.t; bestV = st.vel; bestP = hops[hi2]; }
           }
           if (!okH && bestV && bestT >= 0.9 * (aimR.kind === 'rail' ? 0.17 : 0.08)) { st.vel = bestV; a.pop = bestP; pr = predictFlight(st.pos, st.vel); }
+        }
         }
       }
       // (round 16) popped in front of a post or a barrel that is lined up: the pop is sized to take the boots over its top within reach of a tap, as the
@@ -5988,9 +6012,10 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       }
       // An air nobody asked for (riding off natural terrain of the open mountain, not crouched, not popped): the thumb that was steering is still steering.
       // It throws nothing until it has been let go and pushed again, so a turn carried over a roll does not become a spin and a sideways landing.
-      if (OPEN && kind === 'lip' && !aimR && st.wind < 0.05) { a.quiet = true; a.lipFlip = false; a.flipWait = false; st.lastUnasked = st.t; }
+      var onJib = nearRl && nearRl.fr; if (OPEN && kind === 'lip' && (!aimR || onJib) && st.wind < 0.05) { a.quiet = true; a.lipFlip = false; a.flipWait = false; st.lastUnasked = st.t; }
+      // (round 23: the same off the ramp of a jib: with Jump still down he steps onto it and slides; a spin onto it is thrown by letting go)
       // (round 22) the Mountain, Jump still held as the snow falls away: that is the tuck, not a pop. The thumb was steering, and half a second off a roller became a spin and a caught edge (a third of all falls)
-      if (MTN && OPEN && kind === 'lip-crouched' && !aimR && !a.butter && (pr.t < 1.4 || Math.abs(st.inS || 0) < 0.6)) { a.quiet = true; a.lipFlip = false; a.flipWait = false; }
+      if (MTN && OPEN && kind === 'lip-crouched' && (!aimR || onJib) && !a.butter && (onJib || pr.t < 1.4 || Math.abs(st.inS || 0) < 0.6)) { a.quiet = true; a.lipFlip = false; a.flipWait = false; }
       if (pr.rail || a.hop) a.sCap = Math.max(a.sCap, pr.rail ? S_QUICK : 560 * DEG); // (round 12: onto a rail a 270 has to fit in the hop up to it)
       a.turnMem = st.turnMem || 0;
       if (!pr.rail && !a.hop && j) a.wS = clamp(st.latS / TURN_G, -1, 1) * 110 * DEG; // a carve up the takeoff carries a little rotation off the lip
@@ -6604,6 +6629,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (a.rsW === undefined) { // the momentum the pop gives (see above)
         a.rsW = a.kind === 'rail-swap' ? RS_SWAP : a.goalQ ? lerp(RS_LO, RS_HI, a.wind) : 0; a.rsSet = a.rsW > 0;
       }
+      if (sHeld && a.aim && a.aim.fr && a.rail === a.aim && a.t > 0.1) sHeld = false; // (round 23: onto a jib of the run a held stick is a spin as far as the air allows: he spots it and comes round to it)
       if (sHeld && a.goalQ) sHeld = false; // (a spin off the end called at the pop runs by itself)
       if (a.kind === 'rail-swap') sHeld = false;
       if (sHeld && a.t <= RS_SET + 1e-9) { a.rsW = Math.max(a.rsW, lerp(RS_LO, RS_HI, a.wind) * HND.spin * M.smooth(0.25, 0.9, Math.abs(sxL))); a.rsSet = true; }
@@ -6695,6 +6721,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var a = st.air, v = st.vel, sp = M.len(v);
       a.t += h;
       v[0] -= PH.K_AIR * sp * v[0] * h; v[1] -= (G + PH.K_AIR * sp * v[1]) * h; v[2] -= PH.K_AIR * sp * v[2] * h;
+      if (a.jibDX && a.aim) { var fJ = a.aim.fr, wJ = clamp(a.jibDX, -Math.abs(a.jibDX0 = a.jibDX0 || a.jibDX) * h / JIB_EASE, Math.abs(a.jibDX0) * h / JIB_EASE); v[0] += fJ.ds * wJ; v[2] += fJ.dx * wJ; a.jibDX -= wJ; } // (round 23) the help across onto a jib, eased in
       st.pos = M.addScaled(st.pos, v, h);
       if (a.slide && a.slide.left > 0) { st.pos[0] += a.slide.dx * Math.min(h, a.slide.left) / 0.08; a.slide.left -= h; } // (round 13) stepping off a rail to the side
       if (a.pipe) pipeAir(a);
@@ -6705,7 +6732,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         var pr = a.pipe ? predictPipe(st.pos, st.vel, a.pipe.side) : predictFlight(st.pos, st.vel, 0, a.railRec ? Math.max(0, 0.08 - a.t) : 0);
         a.tLeft = pr.t; a.landN = pr.n; a.rail = pr.rail || null; a.landPos = pr.feet || M.addScaled(pr.pos, pr.n, -LEG); a.landEfh = efhOf(pr); a.landSpot = pr.deck ? 'deck' : pr.flat ? 'flat' : 'wall';
       } else a.tLeft = Math.max(0, a.tLeft - h);
-      if (a.aim && !a.railRec && a.t < 0.7 && -st.pos[2] < a.aim.s1 - 1) {
+      if (a.aim && !a.aim.fr && !a.railRec && a.t < 0.7 && -st.pos[2] < a.aim.s1 - 1) {
         var dxr = a.aim.x - st.pos[0];
         if (Math.abs(dxr) < 1.7) v[0] += clamp(dxr * 30 - v[0] * 10, -16, 16) * h; // the last of the line-up is made in the air, as a rider reaches for the rail with the feet
       }
@@ -7053,7 +7080,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     //   Clean on (12)   put on it square and balanced (how quickly it settled when the entry balance is not reported)
     //   Clean off (18)  off the end and put down square; a step-off is nothing
     function railStyle(R, r, out, Lr) { // (share: settled time over the time on it, less the half second any slide takes to settle)
-      var tags = [], P = {}, share = R.styleT / Math.max(0.35, R.time - 0.45), frac = clamp(R.dist / Math.max(1, r.len), 0, 1), full = R.dist > 0.6 * r.len;
+      var tags = [], P = {}, share = R.styleT / Math.max(0.35, R.time - 0.45), frac = clamp((R.dist + (R.over || 0)) / Math.max(1, r.len), 0, 1), full = R.dist + (R.over || 0) > 0.6 * r.len;
       P['Lock-in'] = 28 * ramp(share, 0.1, 0.75);
       if (R.styleT > 0.6 * Math.max(0.8, R.time) && full) tags.push('Locked in');
       var depth = R.pressDepth !== undefined ? clamp(R.pressDepth, 0, 1) : 1;
@@ -7108,7 +7135,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     }
     function scoreRail(a, twAch, landSw, out, noOut) {
       var R = a.railRec, r = R.r, ex = noOut ? 0 : Math.round(Math.abs(a.Psi) / (PI / 2)) * 90, F = featDiff(r), box = r.kind === 'box';
-      var frac = clamp(R.dist / Math.max(1, r.len), 0, 1), parts = [], d = F.d * Math.pow(frac, 0.8);   // the feature, for as much of it as was ridden
+      var frac = clamp((R.dist + (R.over || 0)) / Math.max(1, r.len), 0, 1), parts = [], d = F.d * Math.pow(frac, 0.8);   // the feature, for as much of it as was ridden
+      if (R.over !== undefined) d += 40; // (round 23) popped onto a jib of the run: a harder way on than riding up its ramp, and what he flew over counts as ridden (R.over)
       if (R.swOn) { parts.push('Switch'); d += 80; }
       if (R.onSpin >= 270) { parts.push(R.onSpin + ' On'); d += R.onSpin >= 450 ? 520 : 260; }
       parts.push(r.name + (R.type === 'slide' ? ' Slide' : ' 50-50'));
@@ -7157,17 +7185,18 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         var relY = feet[1] - ra.y; if (relY > 0.03) continue;
         var up = M.norm(M.sub([0, 1, 0], M.scale(ra.dir, ra.dir[1]))), vUp = M.dot(st.vel, up);
         if (relY < -0.1) { // below the top surface: the feature is in the way of the legs
+          if (r.fr) { if (dxa <= hitBand + 0.1 && relY > -1.4) jibShove(r); continue; }
           if (dxa <= hitBand && relY > -1.4 && a.t > 0.1) { startCrash(r.kind === 'box' ? 'Hit the box' : 'Hit the rail', { feet: 0.35 }); return true; }
           continue;
         }
         if (vUp > 0.3 || dxa > r.lockHalf + 0.14) continue; // rising past it, or beside it
-        var along = M.dot(st.vel, ra.dir); if (along < 1) continue;
+        var along = M.dot(st.vel, ra.dir); if (along < 1 || (r.fr && (a.t < 0.02 || !jibCatch(r, st.vel)))) continue; // (round 23: not in the very step he leaves the snow: the body is still coming upright there)
         var upT = M.qRot(a.qT, [0, 1, 0]), tiltR = Math.acos(clamp(upT[1], -1, 1)); if (tiltR > TILT_CRASH) continue; // (round 17: up to TILT_CRASH, sketchy past RAIL_TILT_OK; it was 32 degrees, and past that the legs went through the rail)
         var f = M.qRot(st.q, [0, 0, -1]), rel = M.wrapPi(Math.atan2(-f[0], -f[2]) - Math.atan2(-ra.dir[0], -ra.dir[2]));
         var eSlide = Math.abs(Math.abs(rel) - PI / 2), ePar = Math.min(Math.abs(rel), PI - Math.abs(rel)), type, yawRel, err, badOn = false;
         // (round 13) how far off the line-up the skis come down decides the catch: within LOCK_OK (about 35 deg) they lock and settle onto it; up to
         // LOCK_MAX it is a sketchy lock (the balance starts near the edge); further off on a rail they slip off the side (never snapped onto it)
-        if (eSlide <= LOCK_MAX) { type = 'slide'; yawRel = sgn(rel) * PI / 2; err = eSlide; }
+        if (eSlide <= (r.fr ? 85 * DEG : LOCK_MAX)) { type = 'slide'; yawRel = sgn(rel) * PI / 2; err = eSlide; }
         else if (r.kind === 'box' && dxa <= r.halfW + 0.2) { type = '5050'; yawRel = Math.abs(rel) < PI / 2 ? 0 : PI; err = ePar; } // on a box anything that is not across is along: it is flat enough to straighten out on
         else if (relY < -0.02 && vUp < -0.3 && dxa <= hitBand + 0.15) { type = 'slide'; yawRel = sgn(rel) * PI / 2; err = eSlide; badOn = true; } // skis neither across nor along the feature as they come down on it
         else continue;
@@ -7188,6 +7217,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
            footT: prev ? prev.footT || 0 : 0, footInt: prev ? prev.footInt || 0 : 0, btnT: 0, btnDir: prev ? prev.btnDir || -1 : -1, style: 0, styleT: prev ? prev.styleT : 0,
           yawOff: M.wrapPi(rel - yawRel), yawV: clamp(a.wS || 0, -14, 14), sketchyOn: sketchOn || (prev && prev.sketchyOn), lockErr: Math.round(err / DEG),
           onAir: prev ? prev.onAir : airOn(a) }; // (round 17: a flip or a grab in the air onto it is part of the rail trick: see scoreRail) // (round 12, parks: the skis arrive turning; stepRail lets that settle onto the rail, see there)
+        if (r.fr) st.rail.over = prev ? prev.over : a.jibPop ? ra.t : undefined;
         if (badOn) { // (round 13) too crooked to catch: the skis skid off the side it is falling to and the rider comes down on the snow beside it
           var posB = st.pos.slice(); st.rail.slipped = sgn(off || rel || 1); st.rail.badOn = true; st.mode = 'rail'; st.air = null;
           railExit('slip'); st.pos = posB; st.air.y0 = posB[1];
@@ -7198,7 +7228,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         stepRail({ steer: 0, pitch: 0, jump: false }, 0);
         // (round 12, parks) caught smoothly: the skis are on the rail's line from here on, but the body is not pulled there in one frame; what is
         // left between where the feet came down and the line (a few centimeters, at most a quarter meter across) eases out over about 0.15 s
-        var off0 = M.sub(feet, st.pos); if (M.len(off0) < 0.5) { st.rail.off = off0; st.pos = feet.slice(); }
+        var off0 = M.sub(feet, st.pos); if (M.len(off0) < (r.fr ? 1.2 : 0.5)) { st.rail.off = off0; if (r.fr) { st.rail.off0 = off0; st.rail.offT = 0; } st.pos = feet.slice(); }
         return true;
       }
       return false;
@@ -7210,10 +7240,13 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var dh = Math.sqrt(ra.dir[0] * ra.dir[0] + ra.dir[2] * ra.dir[2]) || 1;
       return Math.abs(st.vel[0] * ra.dir[0] + st.vel[2] * ra.dir[2]) / (vh * dh) >= Math.cos(maxDeg * DEG);
     }
+    // (round 23) a rail that is laid down a run of the Mountain has a frame of its own (r.fr: the lip of its ramp and the way it goes): how far up its line, and how far to its right, the rider is
+    function railUp(r) { return r.fr ? (r.fr.x - st.pos[0]) * r.fr.dx + (r.fr.s + st.pos[2]) * r.fr.ds : r.wedgeLipS + st.pos[2]; }
+    function railSide(r) { return r.fr ? (st.pos[0] - r.fr.x) * r.fr.ds + (st.pos[2] + r.fr.s) * r.fr.dx : st.pos[0] - r.x; }
     function railAhead(reach, band) {
       var s = -st.pos[2], x = st.pos[0], best = null, bd = band;
       for (var i = 0; i < C.rails.length; i++) {
-        var r = C.rails[i], ds = r.wedgeLipS - s, dx = Math.abs(x - r.x);
+        var r = C.rails[i], ds = r.fr ? railUp(r) : r.wedgeLipS - s, dx = r.fr ? Math.abs(railSide(r)) : Math.abs(x - r.x);
         if (ds < -0.6 || ds > reach || dx >= bd) continue;
         best = r; bd = dx;
       }
@@ -7337,6 +7370,13 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         { Tap: 60, Speed: 20 * ramp(sp, 5, 11), Air: 20 }, c.part > 0 ? ['Bonk', 'Tips'] : c.part < 0 ? ['Bonk', 'Tails'] : ['Bonk']);
     }
     // skiing on the snow into the side or underside of a rail or box
+    // (round 23) a jib of the run is brushed past, not run into: the boots meet it at a shallow angle, and it turns them along itself, on the side they came from
+    function jibShove(r) {
+      var f = r.fr, u = railSide(r), sd = u < 0 ? -1 : 1, w = r.halfW + 0.34, vX = st.vel[0] * f.ds + st.vel[2] * f.dx, air = st.mode === 'air', dv = Math.min(air ? 0.25 : 3, Math.max(0, (air ? 0 : 0.3) - vX * sd)) * sd, // (in the air a touch only takes the drift into it away, a little a step)
+         mv = Math.max(0, w - Math.abs(u)) * sd * (air ? 0.25 : 0.5);
+      if (air && st.air) st.air.shoved = true; st.vel[0] += f.ds * dv; st.vel[2] += f.dx * dv; st.pos[0] += f.ds * mv; st.pos[2] += f.dx * mv; st.vel[0] *= 0.997; st.vel[2] *= 0.997;
+      if (st.mode === 'ground') st.pos[1] = C.H(st.pos[0], st.pos[2]);
+    }
     function railInTheWay() {
       var s = -st.pos[2], x = st.pos[0];
       for (var i = 0; i < C.rails.length; i++) {
@@ -7400,6 +7440,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var sIn = crouching || pivAsk ? 0 : Math.abs(inp.steer) > (prs ? 0.4 : 0.18) ? inp.steer : 0;
       var growB = BAL_GROW * (1 + 1.8 * pD * pD + FOOT_GROW * fK * fK) - (sIn !== 0 ? 0 : (pD > 0.05 ? lerp(BAL_AUTO, 0.25, M.smooth(0.25, 0.95, pD)) : BAL_AUTO) * (1 - FOOT_AUTO * fK)); // out over the tips or tails there is far less to catch it with (round 13: the deeper, the less; round 16: and on one foot the stance is half as wide)
       R.wob += (rnd() - 0.5 - R.wob * 0.5) * Math.min(1, h * 6);
+      if (r.easy && sIn === 0) growB = Math.min(growB, -1.2); // (round 23: the first slide of the day, under the summit: with the stick only forward, as everybody has it there, he stays on to its end)
       R.bal += (growB * R.bal + BAL_NOISE * (1 + FOOT_NOISE * fK) * R.wob * 2 * (crouching ? 0.3 : 1) + BAL_CTRL * sIn) * h;
       R.style += ((Math.abs(R.bal) < 0.4 ? 1 : 0) - R.style) * Math.min(1, h * 2.5); if (R.style > 0.7) R.styleT += h; // settled and quiet on it
       if (Math.abs(R.bal) > 1) {
@@ -7425,7 +7466,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       R.dirS = M.norm(M.nlerp(R.dirS, fr.dir, Math.min(1, h * 20)));
       var upS = M.norm(M.sub([0, 1, 0], M.scale(R.dirS, R.dirS[1])));
       st.pos = fr.p; st.vel = M.scale(fr.dir, R.v); st.up = upS;
-      if (R.off) { R.off = M.scale(R.off, Math.exp(-h / 0.05)); if (M.len(R.off) < 0.002) R.off = null; else st.pos = M.add(fr.p, R.off); } // (round 12: the catch eases in, see tryRailLock)
+      if (R.off) { if (R.off0) { R.offT += h; R.off = M.scale(R.off0, 1 - M.smooth(0, OFF_T, R.offT)); } else R.off = M.scale(R.off, Math.exp(-h / 0.05)); if (M.len(R.off) < 0.002) R.off = null; else st.pos = M.add(fr.p, R.off); } // (round 12: the catch eases in, see tryRailLock)
       // (round 12, parks) the yaw the skis arrive with (how far off square, and how fast they were still turning) settles onto the rail on a
       // critically damped spring (about 0.25 s) instead of snapping square at 0 deg/s; the slide itself (yawRel, scoring, the exit) is unchanged
       if (R.yawOff !== undefined && (Math.abs(R.yawOff) > 1e-3 || Math.abs(R.yawV) > 1e-2)) { var wY = 16; R.yawV += (-wY * wY * R.yawOff - 2 * wY * R.yawV) * h; R.yawOff += R.yawV * h; } else { R.yawOff = 0; R.yawV = 0; }
@@ -7445,7 +7486,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var a = newAir('rail-' + kind); a.pop = strength;
       var bodyYaw = M.wrapPi(fr.yaw + R.yawRel * (1 - (R.endK || 0))); // (round 13: as far as the skis have swung back in line for the end)
       a.from = { heading: bodyYaw, sw: false, up: fr.up.slice(), s: -fr.p[2], jumpId: null, lipS: null, speed: R.v };
-      st.mode = 'air'; st.pos = M.addScaled(fr.p, fr.up, LEG); a.y0 = st.pos[1];
+      st.mode = 'air'; st.pos = M.addScaled(r.fr && R.off ? M.add(fr.p, R.off) : fr.p, fr.up, LEG); a.y0 = st.pos[1];
       var pr = predictFlight(st.pos, st.vel, 0, 0.08);
       for (var it = 0; kind === 'swap' && it < 4 && pr.t < SWAP_T - 0.03; it++) { // (round 13: where the rail ahead kinks or flattens the hop is popped higher, so the 180 still has its air)
         var vu = M.dot(st.vel, fr.up), vu2 = Math.min(3.6, vu * Math.min(1.8, SWAP_T / Math.max(0.1, pr.t)));
@@ -7466,6 +7507,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         if (fits(steps[nO])) { a.PsiGoal = dO * steps[nO]; a.goalQ = true; }
       }
       if (kind === 'slip') { a.slide = { dx: R.slipped * (r.halfW + 0.25), left: 0.08 }; a.noRail = r; } // (round 13: stepped off over 0.08 s, never moved there in one step)
+      if (r.fr && R.jumpWas && (kind === 'end' || kind === 'slip')) a.quiet = true; // (round 23: off a jib of the run with Jump still held: that is the tuck, and throws nothing)
       a.railRec = R; st.air = a; st.rail = null; st.wind = 0; st.footOut = R.footK > 0 ? { dir: R.footDir, k: R.footK, t: st.t } : null;
       computeAirQ(a);
       emit({ type: 'railExit', rail: r.id, kind: kind });
@@ -7729,7 +7771,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (C.rockAt && (C.rockAt(x, -z) || C.rockAt(x, -z + 3))) return false;
       if (TG && (treeAt(x, y + 0.5, z, 1.3) || treeAt(x + st.vel[0] * 0.4, y - 2, z + st.vel[2] * 0.4, 1.0))) return false;
       if (OPEN && OPEN.solid && (OPEN.solid(x, -z) || OPEN.solid(x, -z + 4))) return false;
-      for (var i = 0; i < C.rails.length; i++) { var r = C.rails[i]; if (Math.abs(x - r.x) < 1.6 && -z > r.s0 - 6 && -z < r.s1 + 1) return false; }
+      for (var i = 0; i < C.rails.length; i++) { var r = C.rails[i]; if (Math.abs(x - (r.fr ? C.railX(r, -z) : r.x)) < 1.6 && -z > r.s0 - 6 && -z < r.s1 + 1) return false; }
       var j = jumpAt(-z, x); if (j && Math.abs(x - j.x) < j.halfW + j.side) return false; // not on a takeoff
       return true;
     }
@@ -8451,7 +8493,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       // its line and reached a narrow one 0.05 m off it). It comes in between LINE_S1 and LINE_S0 m above the rail's ramp and LINE_X1 and LINE_X0 m to its
       // side, at jib speeds (it is gone by 15 m/s, where the calm curve stays); away from features the curve keeps the thumb's noise off the line.)
       var nearR = done || bt || v0 < 3 || !C.rails.length ? null : railAhead(LINE_S1, LINE_X1), nearK = 0, stickR = stickC;
-      if (nearR) nearK = (1 - M.smooth(LINE_S0, LINE_S1, nearR.wedgeLipS + st.pos[2])) * (1 - M.smooth(LINE_X0, LINE_X1, Math.abs(st.pos[0] - nearR.x))) * (1 - M.smooth(12, 15, v0));
+      if (nearR) nearK = (1 - M.smooth(LINE_S0, LINE_S1, railUp(nearR))) * (1 - M.smooth(LINE_X0, LINE_X1, Math.abs(railSide(nearR)))) * (1 - M.smooth(12, 15, v0));
       nearK = st.nearKs = (st.nearKs || 0) + (nearK - (st.nearKs || 0)) * Math.min(1, h * 6); // (round 15: eased: passing a rail's ramp, or from one rail's reach into the next one's, the straight read went from all to nothing in one step)
       if (nearK > 1e-4 && !done && !bt) { stickR = Math.abs(inp.steer) * carveShare(v0) > Math.abs(stickC) ? inp.steer * carveShare(v0) : stickC; steer += (stickR - stickC) * nearK * (crouching ? (nearLip ? 0.4 : CROUCH_STEER) : 1); } // (stickR: the stick read straight, never less than the curve gives: slow, a stick held over still pivots the skis)
       var fastL = M.smooth(12, 15, v0), stickL = Math.abs(inp.steer) + (Math.abs(stickC) - Math.abs(inp.steer)) * fastL; // (the stick as the hold weighs it: the thumb's travel at jib speeds, the turn asked for when fast)
@@ -8459,12 +8501,12 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       st.lineK = nearK; // (how much of the stick is being read straight, 0..1: for bots)
       if (lineR && OPEN && !railAligned(lineR, 35)) lineR = null; // (v8, open map: crossing in front of a village rail at an angle is not lining up for it)
       if (lineR) {
-        var yawV = Math.atan2(-st.vel[0], -st.vel[2]), desY = clamp(-(lineR.x - st.pos[0]) * 0.17, -0.32, 0.32);
+        var yawV = Math.atan2(-st.vel[0], -st.vel[2]), desY = clamp(railSide(lineR) * 0.17, -0.32, 0.32) + (lineR.fr ? Math.atan2(-lineR.fr.dx, lineR.fr.ds) : 0);
         // (round 14, integration: lining up on a rail is where the last tenth of a meter is found, so inside the hold the stick is read as it was in round 13,
         // straight and at the carve's rate, by the same share as the hold itself has (all of it with the stick centered, none by 0.3). Read through the
         // curve there, a small correction did too little: riders steered at a rail from the side came in 0.08 m off its line and missed a narrow one.
         // Slow, where the stick now pivots the skis, the hold turns them as gently as it did.)
-        var holdW = (1 - stickL / 0.3) * (1 - M.smooth(HOLD_X0, 1.8, Math.abs(lineR.x - st.pos[0]))) * (1 - M.smooth(HOLD_S0, 16, lineR.wedgeLipS + st.pos[2])), shareL = carveShare(v0); // (round 15: the hold comes in over the last of its reach, HOLD_S0 to 16 m above the ramp and HOLD_X0 to 1.8 m to the side, instead of all at once at the edge: drifting across that edge with the thumb near the middle stepped the stick by up to 0.7)
+        var holdW = (1 - stickL / 0.3) * (1 - M.smooth(HOLD_X0, 1.8, Math.abs(railSide(lineR)))) * (1 - M.smooth(HOLD_S0, 16, railUp(lineR))), shareL = carveShare(v0); // (round 15: the hold comes in over the last of its reach, HOLD_S0 to 16 m above the ramp and HOLD_X0 to 1.8 m to the side, instead of all at once at the edge: drifting across that edge with the thumb near the middle stepped the stick by up to 0.7)
         if (Math.abs(inp.steer) * shareL > Math.abs(stickC)) stickR = inp.steer * shareL;
         st.lineK = Math.max(holdW * (1 - fastL), nearK);
         steer = clamp((stickC + (stickR - stickC) * Math.max(holdW * (1 - fastL), nearK)) * (crouching ? (nearLip ? 0.4 : CROUCH_STEER) : 1) + clamp((yawV - desY) * 2.4, -0.7, 0.7) * holdW * shareL, -1, 1);
@@ -8516,15 +8558,19 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         var nD = C.normal(st.pos[0], st.pos[2], 0.6), slD = Math.sqrt(nD[0] * nD[0] + nD[2] * nD[2]), kD = clamp((slD - 0.17) / 0.17, 0, 1) * (1 - v0 / CRAWL_V) * (Math.abs(inp.steer) < 0.15 ? 1 : 0.4);
         if (kD > 0) { var errD = M.wrapPi(Math.atan2(-nD[0], -nD[2]) - st.heading - (st.sw ? PI : 0)); steer = clamp(steer - clamp(errD * 1.5, -1, 1) * 0.9 * kD, -1, 1); }
       }
+      var jibSet = MTN && OPEN && crouching && !done && !bt ? jibOf(Math.max(4, 0.55 * v0), 1.4) : null; if (jibSet && !railAligned(jibSet, 12)) jibSet = null;
+      if (jibSet) steer *= 0.1;   // (round 23) wound up on the ramp of a jib the stick sets the spin, it does not steer him off the ramp
       st.runPush = 0;
       if (MTN && OPEN && !done) {
         st.runPush = bt || st.getup > 0.42 ? 0 : (1 - clamp(st.brake * 2, 0, 1)) * (1 - clamp((st.check || 0) * 2, 0, 1));
-        var gdV = Math.sqrt(st.vel[0] * st.vel[0] + st.vel[2] * st.vel[2]), gdE = 0, gdW = 0;
+        var jR = null, gdV = Math.sqrt(st.vel[0] * st.vel[0] + st.vel[2] * st.vel[2]), gdE = 0, gdW = 0;
         if (gdV > 2.5 && !bt && !inp.brake) {
           var gd = C.guide(guideM, st.pos[0], -st.pos[2], st.vel[0] / gdV, -st.vel[2] / gdV, gdV, 90);
-          if (gd) { gdE = M.wrapPi(Math.atan2(-(gd.x - st.pos[0]), gd.s + st.pos[2]) - Math.atan2(-st.vel[0], -st.vel[2])); gdW = 1 - M.smooth(0.12, 0.35, Math.abs(inp.steer)); if (nearLip) gdW *= 0.4; gdW *= 1 - M.smooth(100 * DEG, 125 * DEG, Math.abs(gdE)); }
+          jR = C.rails.length ? railAhead(8 + 1.9 * gdV, 3.2) : null; if (jR && !(jR.fr && railAligned(jR, 20))) jR = null;   // (round 23) a jib of the run dead ahead: hands off, the rider's eyes are on it, not on the run
+          if (jR) { var jL = railUp(jR), jD = 5 + 0.55 * gdV, jX = jR.fr.x + jR.fr.dx * (jD - jL), jS = jR.fr.s + jR.fr.ds * (jD - jL); gdE = M.wrapPi(Math.atan2(-(jX - st.pos[0]), jS + st.pos[2]) - Math.atan2(-st.vel[0], -st.vel[2])) * 1.8; gdW = jibSet ? 1 : 1 - M.smooth(0.2, 0.5, Math.abs(inp.steer)); }
+          else if (gd) { gdE = M.wrapPi(Math.atan2(-(gd.x - st.pos[0]), gd.s + st.pos[2]) - Math.atan2(-st.vel[0], -st.vel[2])); gdW = 1 - M.smooth(0.12, 0.35, Math.abs(inp.steer)); if (nearLip) gdW *= 0.4; gdW *= 1 - M.smooth(100 * DEG, 125 * DEG, Math.abs(gdE)); }
         }
-        st.gdK = (st.gdK || 0) + (gdW - (st.gdK || 0)) * Math.min(1, h * (gdW > (st.gdK || 0) ? 2.5 : 12));   // it comes on over about half a second once the thumb lets go, and is gone at once when it steers
+        st.gdK = (st.gdK || 0) + (gdW - (st.gdK || 0)) * Math.min(1, h * (gdW > (st.gdK || 0) ? (jR ? 9 : 2.5) : 12));   // it comes on over about half a second once the thumb lets go, and is gone at once when it steers
         if (st.gdK > 0.01) steer = clamp(steer + clamp(-gdE * 1.7, -0.75, 0.75) * st.gdK, -1, 1);
       }
       var uphill = !WLD && st.vel[2] > 0.4 && !done && !(striding && v0 < SKATE_UP_V); // heading back up the course: no pushing, and the snow soon wins (round 13: unless the stick asks for a skate at a skating pace)
@@ -8537,7 +8583,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (st.slashing) { if (slashOn) st.slashing.t += h; else slashEnd(); }
       ease(st, 'slash', slashOn ? st.slashing.dir : 0, slashOn ? SLASH_W : SLASH_W_OFF, 12, h); // (round 16: the skis come across from no rate, 90% in 0.3 s, peak about 300 deg/s; it was first order, 540 deg/s in the first frame)
       st.slashDec = slashOn ? SLASH_A : 0;
-      st.noAbsorb = C.rails.length > 0 && !!railAhead(7, 2.4); // (a snow ramp up to a rail is ridden off its lip, not soaked up)
+      var jA = jibOf(12, 1.9); st.noAbsorb = !jA && C.rails.length > 0 && !!railAhead(7, 2.4); // (a snow ramp up to a rail is ridden off its lip, not soaked up)
       var gx0 = st.pos[0], gy0 = st.pos[1], gz0 = st.pos[2];
       if (OPEN) { var nAp = C.normal(gx0, gz0, 0.25); if (nAp[1] > 0.5 || !st.vApp) st.vApp = st.vel.slice(); } // (v8: the velocity the rider last had on ground under 60 degrees: how a wall was met is judged by it, not by the slide up its face)
       st.pushV = BRD ? BOARD_PUSH_V : 11.5; st.pushA = BRD ? BOARD_PUSH_A : 3.0; st.pushFwd = v0 < 3; // (round 13: the board's back foot pushes slower and tops out lower; slow, the push goes where the skis point)
@@ -8632,16 +8678,17 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       st.latS += (st.latA - st.latS) * Math.min(1, h * 10);
       st.turnMem = (st.turnMem || 0) * Math.exp(-h / 1.0) + st.omega * h; // how much the skis have turned over the last moment
       st.gf += (clamp(st.N / G, 0, 3.5) - st.gf) * Math.min(1, h * 9); st.gfS = (st.gfS || st.gf) + (st.gf - (st.gfS || st.gf)) * Math.min(1, h * 0.7);
-      if (!onSnow) { takeoff(crouching ? 'lip-crouched' : 'lip', 0); return; }
+      if (!onSnow || jibLip()) { takeoff(crouching ? 'lip-crouched' : 'lip', 0); return; }
       if (done && M.len(st.vel) < 0.4) st.vel = [0, 0, 0];
       var hit = M.len(st.vel) > 2 ? railInTheWay() : null;
       if (hit && M.len(st.vel) < 4) { st.vel = M.scale(st.vel, -0.25); hit = null; } // too slow to fall over it: a bump, and a stop
       if (hit) {
         var hra = C.railAtS(hit, clamp(-st.pos[2], hit.s0, hit.s1)), hgap = hra ? hra.y - st.pos[1] : 9;
-        if (hgap < 0.62) { // low enough to hop: the skis are lifted over (and may well come down on it)
+        if (hgap < 0.62 && !hit.fr) { // low enough to hop: the skis are lifted over (and may well come down on it)
           st.vel = M.addScaled(st.vel, st.up, Math.sqrt(2 * G * (hgap + 0.3))); takeoff('lip', 0); return;
         }
       }
+      if (hit && hit.fr) { jibShove(hit); hit = null; }
       if (hit) { startCrash(hit.kind === 'box' ? 'Skied into the box' : 'Skied into the rail', { feet: 0.25 }); return; }
       var trk = TG ? treeAt(st.pos[0], st.pos[1] + 0.5, st.pos[2], 0.36) : null;
       if (trk && M.len(st.vel) <= 3.2) { var bx = st.pos[0] - trk.x, bz = st.pos[2] - trk.z, bl = Math.sqrt(bx * bx + bz * bz) || 1; st.pos[0] = trk.x + bx / bl * (trk.r + 0.38); st.pos[2] = trk.z + bz / bl * (trk.r + 0.38); st.vel = M.scale(st.vel, 0.3); trk = null; } // slow enough to just bump it
@@ -30844,7 +30891,10 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         '  vP = p.xyz + off; vN = n; gl_Position = projectionMatrix * modelViewMatrix * p; }'].join('\n'),
       fragmentShader: ['uniform sampler2D tB; uniform sampler2D tF; uniform vec4 mapR; uniform vec3 camR; uniform vec3 sunCol; uniform float night;', view.fogFn, view.cloudFn, view.snowLightFn, G.PBR,
         'varying vec3 vP; varying vec3 vN; varying vec3 vC; varying vec3 vM;',
+        o.wood ? 'float wh(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float wn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }' : '',
         'void main() { vec4 b = texture2D(tB, (vP.xz - mapR.xy) * mapR.zw); vec3 N = normalize(vN), V = normalize(camR - vP); if (!gl_FrontFacing) N = -N; vec3 alb = vC * vC; if (vM.z > 0.5 && vM.z < 1.5) alb *= mix(0.10, 1.0, night);',
+        // (round 23, the jibs) wood: mat.z 0.15 to 0.45 is the way it lies, atan(dx, ds) / 13 + 0.3. Grain and cracks run along it, plates of bark where it is dark, fine lines where it is worn bare; snow on it (white) is left alone
+        o.wood ? '  if (vM.z > 0.15 && vM.z < 0.45) { float th = (vM.z - 0.3) * 13.0; vec2 ax = vec2(sin(th), -cos(th)); float al = dot(vP.xz, ax), ar = atan(dot(N.xz, vec2(-ax.y, ax.x)), N.y), bare = smoothstep(0.62, 0.78, vC.r), sn = smoothstep(0.86, 0.93, vC.b); float g1 = wn(vec2(al * 5.0, ar * 6.0)), g2 = wn(vec2(al * 16.0, ar * 19.0)), g3 = wn(vec2(al * 3.0, ar * 46.0)); alb *= mix(mix(mix(0.22, 1.45, smoothstep(0.30, 0.62, g1 * 0.55 + g2 * 0.45)), 0.66 + 0.5 * g3, bare), 1.0, sn); float kd = 1.0 - smoothstep(5.0, 30.0, distance(vP, camR)); N = normalize(N + (1.0 - sn) * kd * 0.35 * (g2 - 0.5) * vec3(-ax.y, 0.0, ax.x)); }' : '',
         '  vec3 c = tone(pbr(alb, vM.x, vM.y, N, V, b.r * cloudSh(vP + N * 0.04 + keyDir * 0.03), mix(1.0, b.g, 0.7))); if (vM.z > 0.5) c = mix(c, vC * 1.5, vM.z > 1.5 ? 1.0 : smoothstep(0.05, 0.6, night));',
         '  gl_FragColor = vec4(applyFog(c, vP - camR, distance(vP, camR)), 1.0);', '  #include <encodings_fragment>', '}'].join('\n') });
     return m;
@@ -35559,6 +35609,126 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* ---- jibs.js ---- */
+/* Jibs on the runs (round 23): what a hill leaves lying beside a groomer, to slide on. Fallen firs, split-rail fences and snowmaking pipes stand along the runs of the Mountain, each with a snow ramp
+   packed up to its near end, out of the middle of the run. They are ordinary rails of the course (see addRail in src/course.js), laid down the run they stand on instead of straight down the hill.
+   PARK.layJibs(o) -> [rail, ...]      pure (Node too). o = { runs, H(x, s), put, frameAt, ok(x, s, pad), rand }; called once by src/mountain.js. A rail here has besides the usual fields:
+     fr { x, s, dx, ds }   the lip of its ramp and the way it runs (unit); the sim lines a rider up across and along it instead of in x and s
+     log true for wood (its sound), look 'log' | 'fence' | 'pipe', run (its id), side (-1 | 1 of the run), legs [[x, y, s, ground], ...]
+   PARK.createJibView(THREE, C, view, LOW) -> { update(camR), tris, dispose() } */
+(function (root) {
+  'use strict';
+  var PARK = root.PARK = root.PARK || {};
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function smooth(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  var KIND = {
+    log: { names: ['Fallen Fir', 'Old Fir', 'Storm Log'], len: [16, 22], h: 0.7, r: 0.29, ramp: 7.5, mu: 0.055, step: 0 },
+    fence: { names: ['Split Rail', 'Ranch Rail'], len: [18, 26], h: 0.72, r: 0.085, ramp: 7.5, mu: 0.05, step: 2.6 },
+    pipe: { names: ['Snow Pipe', 'Water Main'], len: [22, 34], h: 0.66, r: 0.12, ramp: 7.5, mu: 0.045, step: 3.4 }
+  }, ORDER = ['log', 'fence', 'log', 'pipe'], BEND = [0.05, 0.09], EVERY = 125, FIRST = 85, OUT = 20;
+
+  PARK.layJibs = function (o) {
+    var rails = [], n = 0, rand = o.rand, H = o.H;
+    (o.set || []).forEach(function (q) { var d = o.slope(q[1], q[2] + 8, 14), l = Math.sqrt(d[0] * d[0] + d[1] * d[1]) || 1; if (!lay({ id: 'summit' }, q[0], q[1], q[2], d[0] / l, d[1] / l, 1, true) && o.log) o.log(q); });   // (put by hand: the first thing a rider meets)
+    o.runs.forEach(function (r, ri) {
+      if (r.wild || r.road || r.len < 600 || (o.leave && o.leave[r.id])) return;   // (the short links into a park keep what they have: it sets the speed riders come into the park with)
+      var P = r.P, N = P.length, next = FIRST, q, side = ri & 1 ? 1 : -1, k = ri;
+      for (q = 8; q < N - 14; q++) {
+        if (q * 5 < next) continue;
+        var a = P[q - 1], b = P[Math.min(N - 1, q + 7)], l = Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2)) || 1, dx = (b[0] - a[0]) / l, ds = (b[1] - a[1]) / l, c0 = P[q], got = false, t;
+        if (ds < 0.55 || !o.spot(r, q)) continue;                                                       // (rails are followed down the hill: not on a traverse)
+        for (t = 0; t < 6 && !got; t++) {
+          var sd = t & 1 ? -side : side, u = sd * r.w * (t < 2 ? 0.52 : t < 4 ? 0.4 : 0.64), id = ORDER[k % ORDER.length], x = c0[0] + ds * u, s = c0[1] - dx * u;
+          got = lay(r, id, x, s, dx, ds, sd) || (id !== 'log' && lay(r, 'log', x, s, dx, ds, sd));
+        }
+        if (got) { k++; side = -side; next = q * 5 + EVERY * (0.85 + 0.3 * rand()); }
+      }
+    });
+    function lay(r, id, x, s, dx, ds, sd, sure) {
+      var took = null; function lifted(t) { took = t; t.forEach(o.lift); } var ok = lay1(r, id, x, s, dx, ds, sd, sure, lifted); if (!ok && took) took.forEach(o.back); return ok; }
+    function lay1(r, id, x, s, dx, ds, sd, sure, lifted) {
+      var K = KIND[id], len = K.len[0] + (K.len[1] - K.len[0]) * ((n * 0.618 + 0.45) % 1), v, g = [], i, m;
+      function X(v) { return x + dx * v; } function S(v) { return s + ds * v; }
+      var took = []; if (!sure) for (v = -K.ramp - 16; v <= len + OUT; v += 2) if (!o.room(X(v), S(v), v > -K.ramp - 2 ? 2.4 : 1.4, took) || took.length > 2) return false;
+      if (!sure) for (v = len + OUT; v <= len + 42; v += 6) if (!o.inside(X(v), S(v))) return false;   // (whoever slides it to the end at 20 m/s is still on the run two seconds later)
+      lifted(took); m = Math.max(4, Math.round(len / (K.step || 2.4))); for (i = 0; i <= m; i++) { v = len * i / m; g.push(H(X(v), S(v))); }
+      var fall = (g[0] - g[m]) / len, out = (g[m] - H(X(len + 18), S(len + 18))) / 18; if (fall < (sure ? 0.08 : 0.13) || fall > 0.62 || (out < 0.13 && !sure)) return false;
+      for (v = -24; v <= len; v += 6) if (Math.abs(H(X(v) + ds * 2, S(v) - dx * 2) - H(X(v) - ds * 2, S(v) + dx * 2)) > (sure ? 1 : 0.64)) return false;   // (level enough from side to side)
+      var y = [], lift = 0; if (id === 'log') { for (i = 0; i <= m; i++) lift = Math.max(lift, 0.34 - (g[0] + K.h + (g[m] - g[0]) * i / m - g[i])); if (lift > 0.35) return false; for (i = 0; i <= m; i++) { y.push(g[0] + K.h + lift + (g[m] - g[0]) * i / m); if (y[i] - g[i] > 1.35) return false; } }   // (a trunk is straight, whatever the ground does)
+      else for (i = 0; i <= m; i++) y.push(K.h + (i === 0 || i === m ? g[i] : 0.25 * g[i - 1] + 0.5 * g[i] + 0.25 * g[i + 1]));
+      var ap = (H(X(-9), S(-9)) - g[0]) / 9, on = (y[0] - y[Math.min(m, Math.ceil(9 * m / len))]) / (len * Math.min(m, Math.ceil(9 * m / len)) / m); if (!sure && (on - ap > BEND[0] || on - ap < -BEND[1])) return false;   // (the hill neither falls away nor rises under the ramp: whoever rides off it straight comes down on the jib by himself)
+      for (v = -K.ramp - 8; v <= len + 18; v += 7) o.take(X(v), S(v), 4.5);
+      var lip = y[0] - g[0], pack = lip - 0.42, hw = 1.05, side = 1.0, L = K.ramp; n++;
+      o.put({ x: x, s: s, dx: dx, ds: ds }, -hw - side, hw + side, -L, 2.6, function (u, w) { // the ramp: a concave foot, a straight climb, and packed snow a little way under the near end
+        var e = 1 - smooth(hw, hw + side, Math.abs(u)); if (w <= 0) { var t = (w + L) / L; return e * lip * t * t * (2.5 - 1.5 * t); } return e * (w < 0.35 ? lip + (pack - lip) * w / 0.35 : pack * (1 - smooth(0.35, 2.6, w))); },
+        { type: 'jibramp', name: 'Ramp', h: lip, hw: hw + side * 0.5, L: L });
+      if (id === 'log') { // a trunk that has lain there all winter: the snow has drifted up round it to a third of its height, wherever the ground under it dips away
+        var bank = y.map(function (q, a) { return Math.max(0, q - g[a] - 0.40); }), bw = 0.42; o.put({ x: x, s: s, dx: dx, ds: ds }, -2.1, 2.1, 0.35, len + 1.4, function (u, w) { var c = clamp(w / len, 0, 1) * m, a = Math.min(m - 1, Math.floor(c)), h = bank[a] + (bank[a + 1] - bank[a]) * (c - a);
+          return Math.max(0, h * (1 - smooth(bw, 2.1, Math.abs(u))) * (1 - smooth(len, len + 1.4, w)) - (w < 2.6 ? pack * (1 - smooth(0.35, 2.6, w)) * (1 - smooth(hw, hw + side, Math.abs(u))) : 0)); }, { type: 'jibbank', name: 'Drift', h: 0.3, hw: 1.2, L: 0 }); }
+      var pts = [], cum = [0], legs = []; for (i = 0; i <= m; i++) { v = 0.05 + (len - 0.05) * i / m; pts.push([X(v), y[i], -S(v)]); legs.push([X(v), y[i], S(v), g[i]]); if (i) cum.push(cum[i - 1] + Math.sqrt(Math.pow(pts[i][0] - pts[i - 1][0], 2) + Math.pow(pts[i][1] - pts[i - 1][1], 2) + Math.pow(pts[i][2] - pts[i - 1][2], 2))); }
+      rails.push({ id: 'run:' + r.id + ':' + n, name: K.names[n % K.names.length], kind: 'rail', x: x, pts: pts, cum: cum, len: cum[m], gap: 0, s0: S(0.05), s1: S(len), halfW: Math.max(0.07, K.r * 0.7), endHeight: y[m] - g[m], minHeight: 0.34, startHeight: K.h,
+        lockHalf: 0.44 + K.r, color: 0x7a5230, mu: K.mu, wedgeLipS: s, kinks: 0, tags: ['Natural'], bonus: 60, shape: id === 'log' ? 'log' : 'flat', plan: 'curve', xMin: Math.min(X(0), X(len)), xMax: Math.max(X(0), X(len)), round: K.r,
+        fr: { x: x, s: s, dx: dx, ds: ds }, look: id, easy: !!sure, log: id !== 'pipe', run: r.id, side: sd, legs: legs });
+      return true;
+    }
+    return rails;
+  };
+  // the rails near a point, from a hash of 96 m cells: each list holds what lies within reach of its cell
+  PARK.jibIndex = function (rails, empty) {
+    var D = 96, R = 90, T = {}; rails.forEach(function (r) { for (var a = Math.floor((r.xMin - R) / D); a <= Math.floor((r.xMax + R) / D); a++) for (var b = Math.floor((r.s0 - R) / D); b <= Math.floor((r.s1 + R) / D); b++) { var k = b * 4096 + a; (T[k] = T[k] || []).push(r); } });
+    return function (x, s) { return T[Math.floor(s / D) * 4096 + Math.floor(x / D)] || empty; };
+  };
+
+  // ================================================================ drawn
+  function hsh(a, b) { var h = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return h - Math.floor(h); }
+  PARK.createJibView = function (THREE, C, view, LOW) {
+    var OZ = C.view.oz, GFX = PARK.MTNGFX, solid = GFX.solidMaterial(THREE, view, { side: THREE.DoubleSide, wood: true }), CH = {}, list = [], shown = 0;
+    var BARK = [0.43, 0.34, 0.27], RAW = [0.90, 0.74, 0.53], PALE = [0.62, 0.57, 0.50], SNOW = [0.95, 0.965, 0.985], ZINC = [0.72, 0.75, 0.78], BAM = [0.78, 0.62, 0.30], ORANGE = [0.95, 0.42, 0.08];
+    function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+    // a trunk through points (range frame), its radius and color by (along 0..1, around 0..1; 0.25 = the top)
+    function trunk(S, pts, sides, rad, col, su, capped) {
+      var P = [], NN = [], I = [], K = [], i, j, m = pts.length, a, b, d = new THREE.Vector3(), rt = new THREE.Vector3(), up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+      for (i = 0; i < m; i++) { a = pts[Math.max(0, i - 1)]; b = pts[Math.min(m - 1, i + 1)]; d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); rt.crossVectors(d, Y); if (rt.lengthSq() < 1e-4) rt.set(1, 0, 0); rt.normalize(); up.crossVectors(rt, d);
+        for (j = 0; j <= sides; j++) { var w = j / sides * 6.28318, r = rad(i / (m - 1), (j % sides) / sides), cx = Math.cos(w), sy = Math.sin(w), nx = rt.x * cx + up.x * sy, ny = rt.y * cx + up.y * sy, nz = rt.z * cx + up.z * sy; P.push(pts[i][0] + nx * r, pts[i][1] + ny * r, pts[i][2] + nz * r); NN.push(nx, ny, nz); K.push(col(i / (m - 1), (j % sides) / sides)); } }
+      for (i = 0; i < m - 1; i++) for (j = 0; j < sides; j++) { a = i * (sides + 1) + j; b = a + sides + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
+      if (capped) [0, m - 1].forEach(function (e) { var o = e * (sides + 1), c = P.length / 3, sg = e ? 1 : -1, f = pts[e], g = pts[e ? m - 2 : 1]; d.set(f[0] - g[0], f[1] - g[1], f[2] - g[2]).normalize(); P.push(f[0], f[1], f[2]); NN.push(d.x, d.y, d.z); K.push([0.92, 0.76, 0.55]); for (j = 0; j <= sides; j++) { P.push(P[(o + j) * 3], P[(o + j) * 3 + 1], P[(o + j) * 3 + 2]); NN.push(d.x, d.y, d.z); K.push([0.70, 0.54, 0.38]); } for (j = 0; j < sides; j++) if (sg > 0) I.push(c, c + 2 + j, c + 1 + j); else I.push(c, c + 1 + j, c + 2 + j); });
+      var g2 = new THREE.BufferGeometry(), n = 0; g2.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g2.setAttribute('normal', new THREE.Float32BufferAttribute(NN, 3)); g2.setIndex(I); S.add(g2, 0, 0, 0, 0, 0, 0, function () { return K[n++]; }, su);
+    }
+    function lerpPts(A, B, m) { var o = [], i; for (i = 0; i <= m; i++) o.push([A[0] + (B[0] - A[0]) * i / m, A[1] + (B[1] - A[1]) * i / m, A[2] + (B[2] - A[2]) * i / m]); return o; }
+    C.runRails.forEach(function (R, ri) {
+      var k = Math.floor(R.s0 / 110) + ',' + Math.floor(R.x / 120), S = CH[k] || (CH[k] = GFX.Solid(THREE)), f = R.fr, rx = f.ds, rz = f.dx, L = R.legs, m = L.length - 1, i, sd, r = R.round, WD = 0.3 + Math.atan2(f.dx, f.ds) / 13;   // (across it to the right: x + ds, z + dx)
+      function P(q, across, dy) { return [q[0] + rx * across, q[1] + (dy || 0), OZ - q[2] + rz * across]; }
+      function gnd(X, Z) { return C.H(X, Z - OZ); }
+            [-1, 1].forEach(function (z) { // a bamboo pole with an orange top on each side of the foot of the ramp, as on every side hit
+        var bx = f.x - f.dx * 2.2 + rx * z * 2.0, bz = OZ - (f.s - f.ds * 2.2) + rz * z * 2.0, by = gnd(bx, bz); S.add(new THREE.CylinderGeometry(0.022, 0.028, 1.6, 5, 1, true), bx, by + 0.65, bz, 0, 0, 0.05 * z, BAM, [0.7, 0]); S.add(new THREE.CylinderGeometry(0.034, 0.034, 0.36, 6, 1, true), bx, by + 1.36, bz, 0, 0, 0.05 * z, ORANGE, [0.6, 0]); });
+      if (R.look === 'log') {
+        var A = P(L[0], 0, -r), B = P(L[m], 0, -r), seg = LOW ? 8 : 34, sides = LOW ? 7 : 16, len = R.len;
+        trunk(S, lerpPts(A, B, seg), sides, function (t, u) { var c = Math.round(u * sides), top = u > 0.14 && u < 0.36; return r * (1.0 - 0.10 * t) * (top ? 1 : 0.92 + 0.11 * hsh(ri, c) + 0.07 * hsh(Math.floor(t * seg / 2 + c * 0.37), c)); }, function (t, u) { // the bark, worn to bare wood along the top where everybody slides
+          var c = Math.round(u * sides), i2 = Math.round(t * seg), top = Math.abs(u - 0.25) < 0.10, v = 0.62 + 0.55 * hsh(ri, c * 3.1) + 0.35 * hsh(Math.floor(i2 / 2 + c * 0.6), c + ri);
+          if (top) { var w2 = 0.86 + 0.16 * hsh(c, i2 * 0.31 + ri); return [RAW[0] * w2, RAW[1] * w2, RAW[2] * w2]; }
+          if (u < 0.5 && Math.sin(i2 * 0.55 + ri * 2.1 + (u < 0.25 ? 0 : 2.4)) > 0.25 + 1.6 * Math.abs(Math.abs(u - 0.25) - 0.145)) return SNOW;   // (snow still lying on its shoulders, in stretches)
+          return [BARK[0] * v, BARK[1] * v, BARK[2] * v]; }, [0.88, 0, WD], true);
+        // the root plate at the lower end, torn up with the trunk: a ragged disc and roots out to the sides and down, nothing above the line that is slid; stubs of boughs down both sides, some with snow on them
+        for (i = 1; i < 9; i++) { sd = i & 1 ? 1 : -1; var t = i / 9.4, p = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t], lb = 0.28 + 0.4 * hsh(ri, i), e = [p[0] + rx * sd * (r + lb) + f.dx * lb * 0.7, p[1] - 0.05 - 0.12 * hsh(i, ri), p[2] + rz * sd * (r + lb) - f.ds * lb * 0.7]; S.bar([p[0] + rx * sd * r * 0.7, p[1], p[2] + rz * sd * r * 0.7], e, 0.022 + 0.02 * hsh(i, 4), [0.22, 0.165, 0.125], [0.9, 0], 5); }
+        for (i = 0; i < (LOW ? 7 : 13); i++) { var an = -0.35 + 3.84 * i / (LOW ? 6 : 12), ll = 0.55 + 0.5 * hsh(ri + 7, i), ca = Math.cos(an), sa = -Math.sin(an), o0 = [B[0] - f.dx * 0.15, B[1], B[2] + f.ds * 0.15]; if (sa > 0) sa *= 0.5;   // (from level on one side, down and round to level on the other)
+          trunk(S, [o0, [o0[0] + rx * ca * ll * 0.55 + f.dx * 0.12, o0[1] + sa * ll * 0.5, o0[2] + rz * ca * ll * 0.55 - f.ds * 0.12], [o0[0] + rx * ca * ll + f.dx * 0.42 * hsh(i, 9), o0[1] + sa * ll * 0.8 - 0.05, o0[2] + rz * ca * ll - f.ds * 0.42 * hsh(i, 9)]], 5, function (t) { return 0.15 * (1 - 0.82 * t); }, function (t) { return [0.36 + 0.1 * t, 0.27 + 0.08 * t, 0.20 + 0.06 * t]; }, [0.95, 0]); }
+      } else {
+        var pp = L.map(function (q) { return P(q, 0, -r); }), fence = R.look === 'fence';
+        if (fence) {
+          for (i = 0; i <= m; i++) { var q = pp[i], g = gnd(q[0], q[2]); if (i > 0) { trunk(S, [[q[0], g - 0.5, q[2]], [q[0], q[1] - 0.02, q[2]]], 6, function () { return 0.085; }, function (t, u) { var v = 0.75 + 0.4 * hsh(u * 6, ri + i); return [PALE[0] * v, PALE[1] * v, PALE[2] * v]; }, [0.9, 0]); S.add(new THREE.SphereGeometry(0.3, 7, 4, 0, 6.2832, 0, 1.57), q[0], g - 0.06, q[2], 0, 0, 0, SNOW, [0.85, 0], 1, 0.6, 1); } }
+          trunk(S, pp, 8, function (t, u) { return r * (0.94 + 0.12 * hsh(Math.round(t * m), u * 8)); }, function (t, u) { var v = 0.8 + 0.35 * hsh(u * 8, Math.round(t * m) + ri), top = u > 0.12 && u < 0.38; return top ? [RAW[0] * v, RAW[1] * v, RAW[2] * v] : [PALE[0] * v, PALE[1] * v, PALE[2] * v]; }, [0.8, 0, WD], true);
+          var low = L.map(function (q) { return P(q, 0, -r - 0.34); }); trunk(S, low, 6, function () { return 0.06; }, function (t, u) { var v = 0.7 + 0.4 * hsh(u * 6, Math.round(t * m)); return [PALE[0] * v, PALE[1] * v, PALE[2] * v]; }, [0.9, 0, WD], true);
+        } else {
+          trunk(S, pp, 10, function () { return r; }, function (t, u) { return u > 0.15 && u < 0.35 ? [0.74, 0.76, 0.78] : ZINC; }, [0.34, 0.75], true);
+          for (i = 0; i <= m; i++) { var c = pp[i], gy = gnd(c[0], c[2]); S.add(new THREE.CylinderGeometry(r * 1.32, r * 1.32, 0.16, 10, 1), c[0], c[1] - r * 0.36, c[2], Math.PI / 2 - Math.atan2(L[Math.max(0, i - 1)][1] - L[Math.min(m, i + 1)][1], 2 * R.len / m), Math.atan2(-f.dx, f.ds), 0, i === 0 || i === m ? ORANGE : [0.40, 0.43, 0.46], [0.45, 0.6]); if (i > 0) { [-1, 1].forEach(function (z) { S.bar([c[0], c[1] - r, c[2]], [c[0] + rx * z * 0.3, gy - 0.25, c[2] + rz * z * 0.3], 0.03, [0.33, 0.35, 0.38], [0.5, 0.6], 5); }); } }
+        }
+      }
+    });
+    Object.keys(CH).forEach(function (k) { var g = CH[k].build(); g.computeBoundingSphere(); var m = new THREE.Mesh(g, solid); m.castShadow = !LOW; m.matrixAutoUpdate = false; m.visible = false; view.rangeG.add(m); list.push({ m: m, n: CH[k].count(), s: g.boundingSphere }); });
+    return { list: list, update: function (c) { shown = 0; for (var i = 0; i < list.length; i++) { var h = list[i]; h.m.visible = c.distanceTo(h.s.center) < h.s.radius + (LOW ? 80 : 150) && view.frustum.intersectsSphere(h.s); if (h.m.visible) shown += h.n; } }, get tris() { return shown; }, dispose: function () { list.forEach(function (h) { h.m.geometry.dispose(); }); solid.dispose(); } };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* ---- mountain.js ---- */
 /* The Mountain (round 19): one whole ski resort, ridden anywhere. Pure JavaScript (no THREE, no DOM). Depends on course.js (PARK.math, PARK.SNOW, buildCourse).
    World axes as everywhere: +x = skier's right facing downhill, +y = up, downhill = -z, s = -z.
@@ -36058,6 +36228,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       steep: { gap: 32, big: ['ledge', 'booter', 'ledge'], small: ['side', 'roll', 'side', 'hip'] },
       road: { gap: 90, big: ['side'], small: ['side'] }
     };
+    var kitG = []; // (round 23) what each kit piece put on the hill: { kind, big, r, f0, f1 (FEATS), p0, p1 (placed) }, so a jib can take its place
     runs.forEach(function (r) {
       if (r.wild) return;
       var n = r.P.length, K = KITS[r.road ? 'road' : r.kit], green = r.grade === 'green', q = 8, sideN = 0, bi = r.i, si = r.i * 2, crest = r.crest.slice();
@@ -36083,12 +36254,13 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         sideHit(z[0], z[1], turned(o.dir, -sd * (6 + 10 * rand())), h, 1.9 + 0.5 * u, HITNAMES[sd < 0 ? 'left' : 'right'], true); placed.push([z[0], z[1], 8]); return 6;
       }
       // the crests first, then what lies between
-      crest.forEach(function (c) { if (c > 10 && c < n - 12 && !crossing(r, r.P[c])) { var took = build(K.big[bi++ % K.big.length], c) || build('pair', c); } });
+      function lay(kind, c, big) { var f0 = FEATS.length, p0 = placed.length, got = build(kind, c); if (got) kitG.push({ kind: kind, big: !!big, f0: f0, f1: FEATS.length, p0: p0, p1: placed.length }); return got; }
+      crest.forEach(function (c) { if (c > 10 && c < n - 12 && !crossing(r, r.P[c])) { var took = lay(K.big[bi++ % K.big.length], c, true) || lay('pair', c, true); } });
       while (q < n - 12) {
         var step = Math.max(4, Math.round(K.gap / 5)), got = 0, tr;
         if (r.crest.some(function (c) { return q > c - 5 && q < c + 7; })) { q += 1; continue; }
         if (crossing(r, r.P[q])) { q += 3; continue; }
-        for (tr = 0; tr < 3 && !got; tr++) got = build(K.small[(si + tr) % K.small.length], q);
+        for (tr = 0; tr < 3 && !got; tr++) got = lay(K.small[(si + tr) % K.small.length], q);
         if (got) { si += tr; q += Math.max(got, step); } else q += 2;
       }
       if (r.moguls) { // a mogul field over the full width, left ungroomed
@@ -36244,6 +36416,50 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     houses.forEach(function (h) { var n = Math.max(1, Math.round(h.w / h.d)), q; for (q = 0; q < n; q++) { var u = (q - (n - 1) / 2) * h.d; solids.push({ x: h.x + Math.cos(h.yaw) * u, z: -h.s - Math.sin(h.yaw) * u, h: h.h + 4, R: h.d / 2, r: h.d / 2 + 0.2, what: 'lodge' }); } });
     trees = trees.filter(function (t) { return !houses.some(function (h) { return Math.pow(t.x - h.x, 2) + Math.pow(t.z + h.s, 2) < 324; }); });
     var allSolid = trees.concat(solids);
+    // (round 23) jibs beside the runs: fallen firs, split rails, snowmaking pipes (src/jibs.js). They are laid last, on the hill as it stands: one needs a clear way in and out, so it takes the
+    // place of a roller or a side hit or two (never a crest's own jump), and everything else stays where it was.
+    var runRails = [], jibsNear = null; if (PARK.layJibs) (function () {
+      var ofP = [], gone = {}; kitG.forEach(function (g, gi) { for (var a = g.p0; a < g.p1; a++) ofP[a] = gi; }); var ofF = {}; kitG.forEach(function (g, gi) { for (var a = g.f0; a < g.f1; a++) ofF[a] = gi; });
+      var PG = {}; function pg(a) { var z = placed[a], c = Math.floor(z[0] / 24) + 4096 * Math.floor(z[1] / 24); (PG[c] = PG[c] || []).push(a); } for (var pa = 0; pa < placed.length; pa++) pg(pa);   // (where things stand, in cells of 24 m: a circle counts for 7 m at most here)
+      function cells(f, fn) { var a0 = Math.floor((f.x0 + HALF) / CELL), a1 = Math.floor((f.x1 + HALF) / CELL), b0 = Math.floor((OZ - f.s1 + HALF) / CELL), b1 = Math.floor((OZ - f.s0 + HALF) / CELL); for (var b = Math.max(0, b0); b <= Math.min(HNC - 1, b1); b++) for (var a = Math.max(0, a0); a <= Math.min(HNC - 1, a1); a++) fn(b * HNC + a); }
+      function lift(gi) { gone[gi] = true; for (var a = kitG[gi].f0; a < kitG[gi].f1; a++) cells(FEATS[a], function (c) { HASH[c] = HASH[c].filter(function (q) { return q !== FEATS[a]; }); }); }
+      function back(gi) { delete gone[gi]; for (var a = kitG[gi].f0; a < kitG[gi].f1; a++) cells(FEATS[a], function (c) { HASH[c].push(FEATS[a]); HASH[c].sort(function (p, q) { return p.i - q.i; }); }); }
+      // how full a run is, counted as tools/lab/r19/bands.js does: the features on or beside it, and the longest stretch of it with none (a jib is one feature, for all its length)
+      function count(o, r, f) { // one more feature on it
+        var B = r.box, q, a, k, hit = false; if (!f.fr || f.type === 'moguls' || f.type === 'jibbank' || f.fr.x < B[0] - 40 || f.fr.x > B[1] + 40 || f.fr.s < B[2] - 40 || f.fr.s > B[3] + 40) return; k = r.w + f.hw * 0.3 + 3;
+        for (q = 0; q < r.P.length; q++) { a = f.fr.s - r.P[q][1]; if (a > k || a < -k) continue; if (Math.pow(f.fr.x - r.P[q][0], 2) + a * a < k * k) { hit = true; o.any[q] = 1; } } if (hit) o.n++; }
+      function longest(o, r) { var last = 0, q, n = r.P.length; o.gap = 0; for (q = 0; q < n; q++) if (o.any[q] || q === n - 1) { if (r.P[q][2] - last > o.gap) { o.gap = r.P[q][2] - last; o.at = q; } last = r.P[q][2]; } return o; }
+      function census(r) {
+        var n = r.P.length, o = { n: 0, any: new Uint8Array(n), gap: 0, at: 0 }, a, q; for (a = 0; a < FEATS.length; a++) if (!gone[ofF[a]]) count(o, r, FEATS[a]);
+        runRails.forEach(function (j) { if (j.xMax < r.box[0] - 30 || j.xMin > r.box[1] + 30 || j.s1 < r.box[2] - 30 || j.s0 > r.box[3] + 30) return; for (q = 0; q < n; q++) { var al = (r.P[q][0] - j.fr.x) * j.fr.dx + (r.P[q][1] - j.fr.s) * j.fr.ds; if (al >= 0 && al <= j.len && Math.abs((r.P[q][0] - j.fr.x) * j.fr.ds - (r.P[q][1] - j.fr.s) * j.fr.dx) < r.w + 3) o.any[q] = 1; } });
+        return longest(o, r); }
+      var keep1 = {}; kitG.forEach(function (g, gi) { runs.forEach(function (r) { if (r.road) return; for (var a = g.f0; a < g.f1; a++) [0, 4, 8, r.P.length - 1, r.P.length - 5, r.P.length - 9].forEach(function (q) { if (FEATS[a].fr && Math.pow(FEATS[a].fr.x - r.P[q][0], 2) + Math.pow(FEATS[a].fr.s - r.P[q][1], 2) < Math.pow(r.w + 14, 2)) keep1[gi] = true; }); }); });   // (what stands at the top or the bottom of a run stays: nothing could be put in its place there)
+      var full = runs.map(function (r) { return r.road ? null : census(r); });
+      var AWAY = [[480, 2957, 24, 30], [745, 370, 85, 145]];   // (none here, [x, s, half width, half length]: the top of Long Shadow, where Skyline shares it, and a bend of Victory Lap. Whoever lets go of the stick is carried wide of the run there as it is; the rollers a jib would replace hold him in)
+      runRails = PARK.layJibs({ runs: runs, leave: { longshadow: true }, H: Hs, put: put, rand: rng(2311), slope: slopeAt, set: [['pipe', 1, 138]], lift: lift, back: back,
+        spot: function (r, q) { return !AWAY.some(function (z) { return Math.abs(r.P[q][0] - z[0]) < z[2] && Math.abs(r.P[q][1] - z[1]) < z[3]; }) && !crossing(r, r.P[q]) && !(r.moguls && r.P[q][1] > r.moguls[0] - 70 && r.P[q][1] < r.moguls[1] + 40); },
+        inside: function (x, s) { return bil(RD, x, s) < -2.5; },
+        room: function (x, s, pad, took) { // false = taken for good; else the kit pieces in the way are added to `took`
+          if (bil(RD, x, s) > -1.5 || !clearOfParks(x, s, 20) || solidNear(x, s, pad) || s > 4040) return false; var a, L = featsAt(x, s), g;
+          function add(gi) { if (gi === undefined || kitG[gi].big || keep1[gi]) return false; if (took.indexOf(gi) < 0) took.push(gi); return true; }
+          for (var ci = -1; ci <= 1; ci++) for (var cj = -1; cj <= 1; cj++) { var cl = PG[Math.floor(x / 24) + ci + 4096 * (Math.floor(s / 24) + cj)]; if (cl) for (var cn = 0; cn < cl.length; cn++) { a = cl[cn]; if (!(ofP[a] !== undefined && gone[ofP[a]]) && Math.pow(placed[a][0] - x, 2) + Math.pow(placed[a][1] - s, 2) < Math.pow(Math.min(placed[a][2], 7) + pad, 2) && !add(ofP[a])) return false; } }
+          if (L) for (a = 0; a < L.length; a++) if ((L[a].f(x, s) > 0.04 || L[a].f(x + pad, s) > 0.04 || L[a].f(x - pad, s) > 0.04) && !add(ofF[L[a].i])) return false;
+          return true; },
+        take: function (x, s, r) { placed.push([x, s, r]); pg(placed.length - 1); } });
+      // what they took is given back: side hits on the edges beside and between them, until every run is as full as it was and no stretch of it emptier
+      Object.keys(gone).forEach(function (g) { for (var a = kitG[g].p0; a < kitG[g].p1; a++) placed[a][0] = 1e7; });
+      runs.forEach(function (r, ri) { if (r.road || r.wild) return; var n = r.P.length, tried = {}, cs = census(r), add, inGap, m, q, sd, best, bs, v, o, p, d0, d1, l, x, sx, pitch, soft, near;
+        for (m = 0; m < 40; m++) { inGap = cs.gap > full[ri].gap + 5; add = cs.n < full[ri].n; if (!add && !inGap) break; best = null; bs = -1; for (var tight = 0; tight < (inGap ? 3 : 1) && !best; tight++) { near = new Float32Array(n).fill(99); for (q = 0; q < n; q++) near[q] = cs.any[q] ? 0 : (q ? near[q - 1] + 1 : 20); for (q = n - 2; q >= 0; q--) near[q] = Math.min(near[q], near[q + 1] + 1);
+          for (q = 8; q < n - 12; q++) for (sd = -1; sd <= 1; sd += 2) { if (tried[q * sd + tight * 1e4]) continue; pitch = (r.ys[q - 2] - r.ys[q + 2]) / 20; if (pitch < 0.07 || (!tight && r.crest.some(function (c) { return q > c - 4 && q < c + 8; })) || (r.moguls && r.P[q][1] > r.moguls[0] - 30 && r.P[q][1] < r.moguls[1] + 30)) continue;
+            v = inGap && r.P[cs.at][2] - r.P[q][2] > 4 && r.P[cs.at][2] - r.P[q][2] < cs.gap - 4 ? 30 : 0; if ((!add || tight) && !v) continue; v += near[q] + ((q * 7 + ri) % 5) * 0.1; if (v <= bs) continue;
+            d0 = r.P[q - 2]; d1 = r.P[q + 2]; l = Math.sqrt(Math.pow(d1[0] - d0[0], 2) + Math.pow(d1[1] - d0[1], 2)) || 1; p = r.P[q]; x = p[0] + (d1[1] - d0[1]) / l * sd * (r.w - (r.walls ? 0.8 : 2.2) - (tight === 2 ? 4 : 0)); sx = p[1] - (d1[0] - d0[0]) / l * sd * (r.w - (r.walls ? 0.8 : 2.2) - (tight === 2 ? 4 : 0));
+            var ok = true, ld; for (ld = 18; ld <= 58 && ok && !tight; ld += 10) { var ta = -sd * 8 * DEG, ux = (d1[0] - d0[0]) / l, us = (d1[1] - d0[1]) / l, hx = ux * Math.cos(ta) + us * Math.sin(ta), hs = us * Math.cos(ta) - ux * Math.sin(ta); if (bil(RD, x + hx * ld, sx + hs * ld) > -2) ok = false; }
+            for (var jq = 0; jq < runRails.length && ok; jq++) { var jr = runRails[jq]; if (Math.abs(jr.x - x) + Math.abs(jr.fr.s - sx) > 130) continue; for (var ja = -10; ja <= jr.len + 4 && ok; ja += 3) { var jx = jr.fr.x + jr.fr.dx * ja - x, js = jr.fr.s + jr.fr.ds * ja - sx, t8 = -sd * 8 * DEG, qx = (d1[0] - d0[0]) / l, qs = (d1[1] - d0[1]) / l, wx = qx * Math.cos(t8) + qs * Math.sin(t8), ws = qs * Math.cos(t8) - qx * Math.sin(t8), jv = jx * wx + js * ws, ju = jx * ws - js * wx; if (jv > -16 && jv < 48 && Math.abs(ju) < 7.6) ok = false; } }   // (and its bank does not bury a jib)   // (it lands on the run)
+            if (!ok || !clearOfParks(p[0], p[1], 24) || !free(x, sx, tight ? 5 : 8) || solidNear(x, sx, 5) || crossing(r, p)) { tried[q * sd + tight * 1e4] = 1; continue; } best = { x: x, s: sx, dx: (d1[0] - d0[0]) / l, ds: (d1[1] - d0[1]) / l, sd: sd, pitch: pitch, k: q * sd + tight * 1e4 }; bs = v; } }
+          if (!best) break; o = best; tried[o.k] = 1; soft = clamp(o.pitch / 0.2, 0.62, 1); var tn = -o.sd * (6 + 2 * (m % 5)) * DEG, tc = Math.cos(tn), te = Math.sin(tn);
+          sideHit(o.x, o.s, [o.dx * tc + o.ds * te, o.ds * tc - o.dx * te], ((r.grade === 'green' ? 0.85 : 1.15) + (r.grade === 'green' ? 0.5 : 0.9) * ((m * 0.618) % 1)) * soft, 1.9 + 0.5 * ((m * 0.382) % 1), HITNAMES[o.sd < 0 ? 'left' : 'right'], true); placed.push([o.x, o.s, 8]); count(cs, r, FEATS[FEATS.length - 1]); longest(cs, r); } });
+      jibsNear = PARK.jibIndex(runRails, []); if (Object.keys(gone).length) { var keep = []; FEATS.forEach(function (f, a) { if (!(ofF[a] !== undefined && gone[ofF[a]])) keep.push(f); }); FEATS.length = 0; keep.forEach(function (f) { FEATS.push(f); }); }
+    })();
 
     // ================================================================ places to stand
     function solidNear(x, s, r) { for (var a = 0; a < solids.length; a++) if (Math.pow(solids[a].x - x, 2) + Math.pow(solids[a].z + s, 2) < Math.pow(solids[a].r + r, 2)) return true; return false; }
@@ -36305,10 +36521,12 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     C.groomAt = groomAt; C.runAt = runAt; C.respawnPark = respawnPark;
     C.parkAt = function (x, s) { var p = parkNear(x, s); return p && Math.abs(x - p.x) < p.edge + 2 && s > p.s0 + 1 && s < p.s1 - 1 ? p : null; };
     C.focus = function (x, s) {
-      return C.focusPark(C.parkAt(x, s)); };
-    C.focusPark = function (p) { // (round 23) point the lists at one park (or none): the crew's own sims take turns on this course with the player's
+      return C.focusPark(C.parkAt(x, s), x, s); };
+    C.runRails = runRails;
+    C.focusPark = function (p, x, s) { // (round 23) point the lists at one park (or none): the crew's own sims take turns on this course with the player's
+      if (!p && jibsNear && x !== undefined) { C.park = C.park || null; if (!C.park) C.rails = jibsNear(x, s); }   // (round 23) outside the parks: the jibs of the runs near this point
       if (p === C.park) return p; C.park = p || null; var T = p ? p.T : null;
-      C.jumps = T ? T.jumps : EMPTY; C.rails = T ? T.rails : EMPTY; C.sideHits = T ? T.sideHits : EMPTY; C.jibs = T ? T.jibs : EMPTY; C.checkpoints = T ? T.checkpoints : EMPTY; C.pipe = p && p.pipe ? p.pipe : null;
+      C.jumps = T ? T.jumps : EMPTY; C.rails = T ? T.rails : jibsNear && x !== undefined ? jibsNear(x, s) : EMPTY; C.sideHits = T ? T.sideHits : EMPTY; C.jibs = T ? T.jibs : EMPTY; C.checkpoints = T ? T.checkpoints : EMPTY; C.pipe = p && p.pipe ? p.pipe : null;
       return p;
     };
     var RAILC = byId.sunny.course; C.railAtS = RAILC.railAtS; C.railAtT = RAILC.railAtT; C.railX = RAILC.railX;   // (they read nothing but the rail's own points)
@@ -36585,18 +36803,18 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       normal: function (X, Z, h) { return C.normal(X, Z - OZ, h); }, fall: fall, snowAt: function (X, Z) { return C.snowAt(X, OZ - Z); }, lat: function (X, Z) { return V.lat(X, OZ - Z); },
       wood: function (X, Z) { var s = OZ - Z, w = clamp(V.forest(X, s) / 8, 0, 1); if (s > 4400 || Math.abs(X) > 1680) w = Math.max(w, smooth(0.16, 0.42, 0.5 + 0.5 * HELI.noise(X / 230 + 3, s / 170) + 0.22 * HELI.noise(X / 62, s / 48)) * (1 - smooth(1650, 1900, C.H(X, -s))) * smooth(200, 600, s)); return w; }, lzs: [], pzs: [], zones: [], lines: [],
       features: V.features.map(function (f) { var fr = f.fr; if (!fr || !f.hw || f.type === 'moguls') return { type: '' };
-        var ty = { cliff: 'cliff', windlip: 'windlip', kicker: 'booter', sidehit: 'booter', natural: 'booter', roll: 'roll' }[f.type]; if (!ty) return { type: '' };
+        var ty = { cliff: 'cliff', windlip: 'windlip', kicker: 'booter', sidehit: 'booter', jibramp: 'booter', jibbank: 'booter', natural: 'booter', roll: 'roll' }[f.type]; if (!ty) return { type: '' };
         var hw = f.hw, amp = f.amp || (f.type === 'windlip' ? function (u) { return 1 - smooth(hw * 0.55, hw, Math.abs(u)); } : function (u) { return 1 - smooth(hw * 0.92, hw * 1.05, Math.abs(u)); }), face = 0.7 + f.h * 0.10;
         return { type: ty, X0: f.x0, X1: f.x1, Z0: OZ - f.s1, Z1: OZ - f.s0, ext: true, frame: { X: fr.x, Z: OZ - fr.s, dX: fr.dx, dZ: -fr.ds, rX: fr.ds, rZ: fr.dx }, u0: -hw, u1: hw, amp: amp, cur: f.edge, drop: f.h, wall: f.type === 'cliff' ? { h: f.h, v0: 0, v1: face, min: 1.5 } : null }; }) };
     var view = HELI.createView(THREE, R, { quality: LOW ? 'low' : 'high', mapN: 1024 }); view.naturalsOff = true; view.setMaxLevel(LOW ? 8 : 9);
     view.setFrame({ frame: { ox: 0, oz: OZ, dX: 0, dZ: -1, rX: 1, rZ: 0, yaw: 0 } }); view.group.name = 'mountainWorld';
-    var stage = 0, pk = 0, parks = [], forest = null, dress = null, lifts = null, people = null, W = Object.create(view.world), dayT = 0, clock = 0, nP = MT.parks.length;
+    var stage = 0, pk = 0, parks = [], forest = null, dress = null, lifts = null, people = null, jibs = null, W = Object.create(view.world), dayT = 0, clock = 0, nP = MT.parks.length;
     function build(ms) { // terrain maps, then the forest, the parks one at a time, the rest
       var t0 = now();
       if (stage === 0) { var f = view.bakeStep(ms); if (f < 1) return f * 0.55; stage = 1; if (now() - t0 > ms) return 0.55; }
       if (stage === 1) { forest = createForest(THREE, C, view, LOW); stage = 2; return 0.6; }
       if (stage === 2) { var v = createParkView(THREE, C, view, MT.parks[pk], LOW); parks.push(v); view.group.add(v.group); if (++pk >= nP) stage = 3; return 0.6 + 0.33 * pk / nP; }
-      if (stage === 3) { if (PARK.createLifts) lifts = W.lifts = PARK.createLifts(THREE, C, view, LOW); dress = createDressing(THREE, C, view, LOW); if (PARK.createPeople && opts.people !== false) { people = W.people = PARK.createPeople(THREE, C, view, lifts, LOW); lifts.onCarrier = people.onCarrier; } stage = 4; return 0.97; }
+      if (stage === 3) { if (PARK.createLifts) lifts = W.lifts = PARK.createLifts(THREE, C, view, LOW); dress = createDressing(THREE, C, view, LOW); if (PARK.createJibView && C.runRails && C.runRails.length) jibs = PARK.createJibView(THREE, C, view, LOW); if (PARK.createPeople && opts.people !== false) { people = W.people = PARK.createPeople(THREE, C, view, lifts, LOW); lifts.onCarrier = people.onCarrier; } stage = 4; return 0.97; }
       return 1;
     }
     var headLight = new THREE.PointLight(0xffeccc, 0, 90, 1.4); view.group.add(headLight);   // (the lights of night skiing, as the rider and what stands near them take it)
@@ -36608,14 +36826,14 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     W.update = function (dt, camera, focus) {
       if (stage < 4) return; clock += dt; view.update(dt, camera, focus); var i;
       if (focus) headLight.position.set(focus[0] + 3, focus[1] + 11, focus[2] + 9); if (focus) forest.rider.set(focus[0], focus[1] + 0.9, focus[2] + OZ); forest.refresh(camera, dt); for (i = 0; i < parks.length; i++) { parks[i].update(view.camR); parks[i].world.flagTime.value = clock; }
-      if (people) people.update(dt, view.camR, focus, W.me); if (lifts) lifts.update(dt, view.camR); if (people) people.finish(); dress.update(view.camR);
+      if (people) people.update(dt, view.camR, focus, W.me); if (lifts) lifts.update(dt, view.camR); if (people) people.finish(); dress.update(view.camR); if (jibs) jibs.update(view.camR);
       dayT -= dt; if (dayT <= 0) { dayT = 0.6; var D = view.day, kd = D.keyDir, dim = clamp(0.62 + 0.38 * smooth(-9, 6, D.el), 0, 1); headLight.intensity = 1.35 * D.night; for (i = 0; i < parks.length; i++) if (parks[i].world.group.visible) parks[i].world.setDay(dim, kd); }
     };
     W.prewarm = function (camera) { if (stage < 4) return; view.prewarm(camera); forest.refresh(camera, 1, true); };
     W.settle = function (camera) { if (stage < 4) return; view.settle(camera); forest.refresh(camera, 1, true); };
     W.clearTracks = function () { view.breakTrack(); };
-    W.stats2 = function () { var p = 0; parks.forEach(function (q) { p += q.state.tris; }); return { terrain: view.stats.terrainTriangles, edges: view.stats.edgeTriangles, trees: forest ? forest.tris() : 0, treeN: forest ? forest.counts() : 0, parks: p, dress: dress ? dress.tris : 0, lifts: lifts ? lifts.tris() : 0, people: people ? people.tris() : 0, peopleN: people ? people.counts() : 0 }; };
-    W.dispose = function () { parks.forEach(function (q) { q.dispose(); }); if (lifts) lifts.dispose(); if (people) people.dispose(); if (dress) dress.dispose(); view.dispose(); };
+    W.stats2 = function () { var p = 0; parks.forEach(function (q) { p += q.state.tris; }); return { terrain: view.stats.terrainTriangles, edges: view.stats.edgeTriangles, trees: forest ? forest.tris() : 0, treeN: forest ? forest.counts() : 0, parks: p, dress: dress ? dress.tris : 0, jibs: jibs ? jibs.tris : 0, lifts: lifts ? lifts.tris() : 0, people: people ? people.tris() : 0, peopleN: people ? people.counts() : 0 }; };
+    W.dispose = function () { parks.forEach(function (q) { q.dispose(); }); if (lifts) lifts.dispose(); if (people) people.dispose(); if (dress) dress.dispose(); if (jibs) jibs.dispose(); view.dispose(); };
     return W;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -36786,6 +37004,16 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     var paths = [], runPath = {}, parkPath = {}, i, k;
     MT.runs.forEach(function (r) { var gap = { green: 12, blue: 11, black: 19, double: 40 }[r.grade] * (r.road ? 1.4 : 1); runPath[r.id] = paths.length; paths.push({ P: r.P, w: Math.max(4, r.w - 2.5), exits: r.exits, run: r, len: r.P[r.P.length - 1][2], n: Math.round(r.len / gap * (LOW ? 0.8 : 1)), v: { green: 7.5, blue: 10.5, black: 11, double: 9.5 }[r.grade], park: null }); });
     MT.parks.forEach(function (p) { var P = [], s; for (s = p.s0 - 12; s <= p.s1 + 24; s += 5) P.push([p.x, s, P.length * 5]); parkPath[p.id] = paths.length; paths.push({ P: P, w: p.pipe ? 9.5 : p.hw * 0.62, exits: p.exits, run: null, len: P[P.length - 1][2], n: Math.round((LOW ? 5 : 9) + (p.s1 - p.s0) / 80), v: p.pipe ? 10 : 11.5, park: p }); });
+    // (round 23) the jibs beside the runs, as each path meets them: from l0 to l1 along it, u across. Nobody skis through one: they pass on the side they come from (roundJib)
+    paths.forEach(function (p) { p.jibs = []; (C.runRails || []).forEach(function (r) { if (!p.run) return; var f = r.fr, e = [[f.x - f.dx * 6, f.s - f.ds * 6], [f.x + f.dx * r.len, f.s + f.ds * r.len]], b = [[1e9, 0, 0], [1e9, 0, 0]], q, c, a, n, dx, ds, l;
+      for (q = 0; q < p.P.length - 1; q++) for (c = 0; c < 2; c++) { a = e[c][0] - p.P[q][0]; n = e[c][1] - p.P[q][1]; if (a * a + n * n < b[c][0]) { dx = p.P[q + 1][0] - p.P[q][0]; ds = p.P[q + 1][1] - p.P[q][1]; l = Math.sqrt(dx * dx + ds * ds) || 1; b[c] = [a * a + n * n, q * 5 + (a * dx + n * ds) / l, (a * ds - n * dx) / l]; } }
+      if (Math.min(b[0][0], b[1][0]) < (p.w + 5) * (p.w + 5) && b[1][1] > b[0][1]) p.jibs.push({ r: r, l0: b[0][1], l1: b[1][1], u0: b[0][2], u1: b[1][2] }); }); p.jibs.sort(function (a, b) { return a.l0 - b.l0; }); });
+    function roundJib(p, l, off, cur) { // where across the path to be, `off` wanted and `cur` where he is
+      for (var q = 0; q < p.jibs.length; q++) { var j = p.jibs[q]; if (l > j.l1 + 9) continue; if (l < j.l0 - 26) break; var u = j.u0 + (j.u1 - j.u0) * clamp((l - j.l0) / (j.l1 - j.l0), 0, 1), k = smooth(j.l0 - 26, j.l0 - 7, l) * (1 - smooth(j.l1, j.l1 + 9, l)), e = (cur - u >= 0 ? 1 : -1), t = u + e * 2.3; if ((off - t) * e < 0) off += (t - off) * k; }
+      return off; }
+    function offJib(a, p, dt) { // whatever moved him (a mate, the player, a fall): his feet end up beside the log, never in it
+      for (var q = 0; q < p.jibs.length; q++) { var j = p.jibs[q]; if (A.l[a] < j.l0 - 14 || A.l[a] > j.l1 + 14) continue; var f = j.r.fr, x = A.x[a] - f.x, s = -A.z[a] - f.s, al = x * f.dx + s * f.ds, u = x * f.ds - s * f.dx, w = al > -8 && al < 0 ? 1.1 + al * 0.1 : 1.1; if (al < -8 || al > j.r.len + 1 || Math.abs(u) >= w) continue;
+        var e = (u < 0 ? -1 : 1) * Math.min(w - Math.abs(u), Math.max(7 * dt, Math.abs(u) < 0.5 ? 0.5 - Math.abs(u) : 0)); A.x[a] += f.ds * e; A.z[a] += f.dx * e; } }
     var total = 0; paths.forEach(function (p) { total += p.n; });
     var N = total, A = { path: new Uint8Array(N), l: new Float32Array(N), base: new Float32Array(N), baseT: new Float32Array(N), amp: new Float32Array(N), wl: new Float32Array(N), ph: new Float32Array(N), v: new Float32Array(N), vt: new Float32Array(N), st: new Uint8Array(N), tm: new Float32Array(N), x: new Float32Array(N), y: new Float32Array(N), z: new Float32Array(N), vy: new Float32Array(N), air: new Uint8Array(N), at: new Float32Array(N), T: new Float32Array(N), spin: new Float32Array(N), yaw: new Float32Array(N), yr: new Float32Array(N), lean: new Float32Array(N), pitch: new Float32Array(N), sq: new Float32Array(N), board: new Uint8Array(N), look: new Uint16Array(N), size: new Float32Array(N), skill: new Float32Array(N), near: new Uint8Array(N), ex: new Int16Array(N), slow: new Float32Array(N), n: N };
     function person(a) { A.board[a] = rnd() < 0.34 ? 1 : 0; A.look[a] = Math.floor(rnd() * 65000); A.size[a] = 0.93 + 0.13 * rnd() - (rnd() < 0.12 ? 0.2 : 0); A.skill[a] = rnd(); }
@@ -36909,10 +37137,10 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         if (rnd() < 0.018 * dt && !p.park) { A.st[a] = STOP; A.tm[a] = 5 + 14 * rnd(); A.baseT[a] = (A.base[a] < 0 ? -1 : 1) * p.w * 0.95; } else if (rnd() < 0.006 * dt * (1.4 - A.skill[a])) knock(a, 0.5);
       } else if (st2 !== GO) { want = 0; A.base[a] += clamp(A.baseT[a] - A.base[a], -2.5 * dt, 2.5 * dt) * Math.min(1, v / 4); if (A.tm[a] < 0) { if (st2 === DONE) { var fd = Math.abs(x0 - fx) + Math.abs(z0 - fz); if (fd > 130 || !sees(a)) { anywhere(a); return; } A.tm[a] = 3; } else { A.st[a] = GO; setLine(a, A.path[a], A.l[a]); A.baseT[a] = clamp(A.base[a], -p.w * 0.7, p.w * 0.7); } } }
       if (!A.air[a]) v += clamp(want - v, -(st2 === DOWN ? 9 : 4.5) * dt, 2.6 * dt);
-      var turnK = st2 === GO ? 1 : 0, w = 6.2832 / A.wl[a], dl; A.ph[a] += A.air[a] ? 0 : v * dt * w * turnK; var off = A.base[a] + A.amp[a] * Math.sin(A.ph[a]) * smooth(0, 5, v), slope = A.amp[a] * w * Math.cos(A.ph[a]) * turnK; dl = v * dt / Math.sqrt(1 + slope * slope); A.l[a] += dl;
-      if (A.ex[a] >= 0 && A.ex[a] < p.exits.length && p.exits[A.ex[a]].l > 30 && A.l[a] > p.exits[A.ex[a]].l) { moveOn(a); if (api.crew && st2 === DONE) sidestep(a, dt); return; } if (A.l[a] > p.len - 8 && st2 === GO) { A.ex[a] = -1; moveOn(a); return; }
+      var turnK = st2 === GO ? 1 : 0, w = 6.2832 / A.wl[a], dl; A.ph[a] += A.air[a] ? 0 : v * dt * w * turnK; var off = A.base[a] + A.amp[a] * Math.sin(A.ph[a]) * smooth(0, 5, v), slope = A.amp[a] * w * Math.cos(A.ph[a]) * turnK; if (p.jibs.length) { var cur = (x0 - O.x) * O.ds - (-z0 - O.s) * O.dx, offJ = roundJib(p, A.l[a], off, cur); if (offJ !== off) { slope = clamp((offJ - cur) / 4, -0.6, 0.6); off = offJ; } } dl = v * dt / Math.sqrt(1 + slope * slope); A.l[a] += dl;
+      if (A.ex[a] >= 0 && A.ex[a] < p.exits.length && p.exits[A.ex[a]].l > 30 && A.l[a] > p.exits[A.ex[a]].l) { moveOn(a); if (api.crew && st2 === DONE) sidestep(a, dt); if (p.jibs.length && !A.air[a]) offJib(a, p, dt); return; } if (A.l[a] > p.len - 8 && st2 === GO) { A.ex[a] = -1; moveOn(a); return; }
       at(p, A.l[a], O); var x = O.x + O.ds * off, z = -(O.s - O.dx * off); if (dl > 0) { d = Math.sqrt((x - x0) * (x - x0) + (z - z0) * (z - z0)); if (d > 2.2 * v * dt + 0.05) { x = x0 + (x - x0) * (2.2 * v * dt + 0.05) / d; z = z0 + (z - z0) * (2.2 * v * dt + 0.05) / d; } }
-      A.x[a] = x; A.z[a] = z; if (api.crew) { sidestep(a, dt); x = A.x[a]; z = A.z[a]; } A.v[a] = v; var g = C.H(x, z), yawW = Math.atan2(-(O.dx + O.ds * slope), O.ds - O.dx * slope);
+      A.x[a] = x; A.z[a] = z; if (api.crew) sidestep(a, dt); if (p.jibs.length && !A.air[a]) offJib(a, p, dt); x = A.x[a]; z = A.z[a]; A.v[a] = v; var g = C.H(x, z), yawW = Math.atan2(-(O.dx + O.ds * slope), O.ds - O.dx * slope);
       if (st2 !== GO && v < 2.5) yawW = Math.atan2(-O.dx, O.ds) + (A.base[a] < 0 ? -1 : 1) * 1.35 * (1 - v / 2.5);                          // (stopped: skis across the hill, looking into the run)
       if (st2 === GO || !A.air[a]) { var e = yawW - A.yaw[a]; while (e > Math.PI) e -= 6.2832; while (e < -Math.PI) e += 6.2832; var yr = clamp(e * 7, -2.6, 2.6); A.yaw[a] += yr * dt; A.yr[a] += (yr - A.yr[a]) * Math.min(1, dt * 6); }
       if (A.air[a]) { A.vy[a] -= G * dt; A.y[a] = y0 + A.vy[a] * dt; A.at[a] += dt; A.lean[a] *= Math.exp(-dt * 4); if (A.y[a] <= g) { var hit = (g - y0) / Math.max(dt, 1e-3) - A.vy[a]; A.y[a] = g; A.air[a] = 0; A.sq[a] = clamp(0.35 + hit * 0.06, 0, 1); A.spin[a] = 0; if (hit > 7 && rnd() < 0.10) knock(a, 0.8); } }
@@ -36999,7 +37227,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     { name: 'Moss', slot: 13, side: -1, dir: 1, sk: 0.92, size: 1.05, coats: [0xffb80a, 0xff7a1a, 0xa8e02f], grabs: ['mute', 'japan', 'safety', 'tail'], gear: { discipline: 'ski', jacket: { color2: 0x17191e, pattern: 'solid' }, pants: { color: 0x17191e }, helmet: { color: 0x17191e }, skis: { type: 'park', din: 16, top: 0xff6a13, top2: 0xf4f8fb } } },
     { name: 'Juno', slot: 8, side: 1, dir: -1, sk: 0.7, size: 0.93, coats: [0x19d3c5, 0xe5399b, 0x8a5cf6], grabs: ['indy', 'mute', 'melon', 'stalefish', 'tindy'], gear: { discipline: 'snowboard', jacket: { color2: 0xf4f8fb, pattern: 'solid' }, pants: { color: 0xc9b48a }, helmet: { color: 0xf4f8fb }, skis: { din: 16 }, board: { stance: 'goofy', top: 0xd9d2f0, top2: 0x5b2a86 } } }
   ];
-  var HITS = { sidehit: 1, roll: 1, windlip: 1 }, LANE = 2.9, STEP = 0.03, FAN = [0, 0.12, -0.12, 0.26, -0.26, 0.45, -0.45, 0.7, -0.7];
+  var HITS = { sidehit: 1, roll: 1, windlip: 1, jibramp: 1 }, LANE = 2.9, STEP = 0.03, FAN = [0, 0.12, -0.12, 0.26, -0.26, 0.45, -0.45, 0.7, -0.7];
   function coatFor(R, avoid) { var best = R.coats[0], i, c, d; if (avoid === undefined || avoid === null) return best; for (i = 0; i < R.coats.length; i++) { c = R.coats[i]; d = Math.abs((c >> 16 & 255) - (avoid >> 16 & 255)) + Math.abs((c >> 8 & 255) - (avoid >> 8 & 255)) + Math.abs((c & 255) - (avoid & 255)); if (d > 190) return c; } return best; }
 
   PARK.createCrew = function (C, o) {
@@ -37019,7 +37247,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var d = Math.abs(t.p[0] - m.a.p[0]) + Math.abs(t.p[1] - m.a.p[1]) + Math.abs(t.p[2] - m.a.p[2]); if (m.cut || d > 6 || m.sim.state.mode === 'crash') { m.a.p[0] = t.p[0]; m.a.p[1] = t.p[1]; m.a.p[2] = t.p[2]; m.a.q[0] = t.q[0]; m.a.q[1] = t.q[1]; m.a.q[2] = t.q[2]; m.a.q[3] = t.q[3]; }
     }
     function put(m, x, s, dx, ds, v) {
-      var was = C.park; C.focusPark(m.sim.zone()); try { m.sim.state.run = 'run'; m.sim.state.lost = false; m.sim.placeAt(x, s, dx, ds, v); m.sim.drain(); m.cut = true; draw(m); } finally { C.focusPark(was); }
+      var was = C.park, wasR = C.rails; C.focusPark(m.sim.zone()); try { m.sim.state.run = 'run'; m.sim.state.lost = false; m.sim.placeAt(x, s, dx, ds, v); m.sim.drain(); m.cut = true; draw(m); } finally { C.focusPark(was); C.rails = wasR; }
       m.mem.run = null; m.hit = null; m.pilot = null; m.fellT = 0; m.on = true; m.passed = {}; m.th = 0; m.planT = 0; m.shift = 0; m.say.t = 0;
     }
     function nearQ(r, x, s) { var b = 0, bd = 1e9, q, d, e; for (q = 0; q < r.P.length; q += 2) { d = r.P[q][0] - x; e = r.P[q][1] - s; d = d * d + e * e; if (d < bd) { bd = d; b = q; } } near.q = b; near.d = Math.sqrt(bd); return near; }
@@ -37049,10 +37277,10 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (p) { if (p.pipe) return null; var L = p.T.jumps || []; for (i = 0; i < L.length; i++) { var j = L[i], a = j.sLip - s; if (a > 9 && a < 75 && a < bd && !m.passed[j.id] && Math.abs((j.x || 0) - x) < 5 + 0.3 * a) { bd = a; best = j; } } return best ? { x: best.x || 0, s: best.sLip, dx: 0, ds: 1, id: best.id, wide: false, park: true, room: 1.2 } : null; }
       for (k = k0; k <= k0 + 2; k++) for (i = 0; hitsBy[k] && i < hitsBy[k].length; i++) {
         var f = hitsBy[k][i], r = f.fr, ax = r.x - x, as = r.s - s, a2 = ax * dx + as * ds, lat = Math.abs(as * dx - ax * ds), wide = f.type === 'roll' && f.hw > 4;
-        if (a2 < 12 || a2 > 24 + v * 1.7 || a2 > bd || lat > (wide ? 6 : 1) + 0.2 * a2 || r.dx * dx + r.ds * ds < 0.9 || m.passed[f.id] || !open(f)) continue; bd = a2; best = f;
+        if (a2 < 12 || a2 > 24 + v * 1.7 || a2 - (f.type === 'jibramp' ? 24 : 0) > bd || lat > (wide ? 6 : 1) + 0.2 * a2 || r.dx * dx + r.ds * ds < 0.9 || m.passed[f.id] || !open(f)) continue; bd = a2 - (f.type === 'jibramp' ? 24 : 0); best = f;   // (round 23: a jib before the hits beside it)
       }
       if (!best) return null; if (rnd() < 0.15) { m.passed[best.id] = 1; return null; }
-      h = { x: best.fr.x, s: best.fr.s, dx: best.fr.dx, ds: best.fr.ds, id: best.id, wide: best.type === 'roll' && best.hw > 4, park: false, room: 0 }; return clearWay(h) ? h : null;
+      h = { x: best.fr.x, s: best.fr.s, dx: best.fr.dx, ds: best.fr.ds, id: best.id, wide: best.type === 'roll' && best.hw > 4, park: false, room: 0, jib: best.type === 'jibramp' }; return clearWay(h) ? h : null;
     }
 
     // ---------------------------------------------------------------- the way: the heading asked for, or the nearest one clear of trunks, rock and people. th: radians off the way he goes, + right
@@ -37104,7 +37332,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (H && toLip < 12) m.th = th; else if ((m.planT -= dt) <= 0) { m.planT = 0.06; m.th = v > 3 ? plan(x, s, hx, hs, v, th, m.th, 0, soft || !!park) : th; }
       inp.steer = clamp(m.th * 2.2, -1, 1);
       // how fast: what holds his place ahead of the player; quick while he is behind, slower the harder the way turns
-      var want = P.v + (along < 5 ? (soft ? 5 : 8) : clamp(0.5 * (m.R.slot - along), -9, 9)); var sharp = along < 5 && !soft ? 0.7 : 0.4; if (Math.abs(m.th) > sharp && !park) want = Math.min(want, P.v + 4 - 14 * (Math.abs(m.th) - sharp)); want = clamp(want, 4, 34); if (park || toLip < 12) want = Math.max(want, 9);
+      var want = P.v + (along < 5 ? (soft && alone < 1 ? 5 : 8) : clamp(0.5 * (m.R.slot - along), -9, 9)); var sharp = along < 5 && !soft ? 0.7 : 0.4; if (Math.abs(m.th) > sharp && !park) want = Math.min(want, P.v + 4 - 14 * (Math.abs(m.th) - sharp)); want = clamp(want, 4, 34); if (park || toLip < 12) want = Math.max(want, 9);
       if (still) { inp.brake = v > 1 && toLip > 14; }
       else {
         if (v < want - 0.5) inp.pitch = 1; else if (v > want + 1) inp.pitch = -0.7; if (v > want + 5 && toLip > 15 && !park) inp.brake = true;
@@ -37119,6 +37347,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (H && !H.flat && toLip < Math.max(5, v * 0.85) && toLip > 0.35 + v * dt * 0.5) inp.jump = true;
       if (H && toLip <= 0.35 + v * dt * 0.5) m.passed[H.id] = 1;
       // letting go of the crouch is a pop: away from the lip it was meant for it is done square, after a moment with nothing on the stick
+      if (H && H.jib) { var busy = m.crouched > 0 && toLip < 22; if (toLip > 3) { busy = busy || onIt(H, P.x, P.s, -toLip, 4.2); for (var bq = 0; bq < mates.length; bq++) if (mates[bq] !== m && mates[bq].on) busy = busy || onIt(H, mates[bq].sim.state.pos[0], -mates[bq].sim.state.pos[2], -toLip); } if (busy) m.hit = H = null; else { inp.jump = false; m.crouched = 0; } } // (round 23) a jib of the run is ridden onto: the sim steps him up onto it
       if (inp.jump) m.crouched = 0.16; else if (m.crouched > 0) { inp.steer = 0; inp.pitch = 0; if (!(H && toLip <= 0.35 + v * dt * 0.5)) { m.crouched -= dt; inp.jump = m.crouched > 0; } else m.crouched = 0; }
     }
     // the superpipe: wall to wall with a trick off each lip, by the contest riders' own hand
@@ -37129,7 +37358,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (st.mode === 'ground' && Math.abs(st.pos[0]) < 5 && ((P.v < 0.9 && along > 3) || along > 26)) { inp.jump = false; inp.brake = true; }
     }
     // before two bodies would touch, he is moved aside, on the snow and in the air: from the player (2.8 m), the other mate (2.4 m), a stranger (1.6 m)
+    function onIt(H, x, s, a, w) { var pa = (x - H.x) * H.dx + (s - H.s) * H.ds, pu = (x - H.x) * H.ds - (s - H.s) * H.dx; return pa > -50 && pa < 34 && Math.abs(pu) < (w || 2.4) && a - pa < 9; } // (round 23) somebody at x, s is on that jib or heading for it, and not well behind him who is `a` m along: one rider at a time
     function aside(m, dt) {
+      if (m.sim.state.mode === 'rail' || (m.hit && m.hit.jib && Math.abs(m.hit.x - m.sim.state.pos[0]) + Math.abs(m.hit.s + m.sim.state.pos[2]) < 12)) return;
       var st = m.sim.state, x = st.pos[0], s = -st.pos[2], vx = st.vel[0], vs = -st.vel[2], push = 0, i; if (st.mode === 'rail' || st.mode === 'crash' || st.inPipe || (st.air && st.air.pipe)) return;
       for (i = 0; i < others.length; i += 5) {
         var ox = others[i] - x, os = others[i + 1] - s; if (ox * ox + os * os > 144) continue; if (i > 5 && st.mode === 'air' && st.air && st.pos[1] - C.H(x, st.pos[2]) > 2.6) continue;
@@ -37167,18 +37398,18 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     }
     function taken(m, x, s, r) { var i, q; for (i = 0; i < mates.length; i++) { q = mates[i]; if (q !== m && q.on && Math.abs(q.sim.state.pos[0] - x) < r && Math.abs(-q.sim.state.pos[2] - s) < r) return true; } for (i = 0; i < strangers.length; i += 4) if (Math.abs(strangers[i] - x) < r && Math.abs(-strangers[i + 1] - s) < r) return true; return false; }
     function stepMate(m, dt) {
-      var st = m.sim.state, pm = st.mode, was = C.park, i, e, q; others.length = 0; mateNear = false; others.push(P.x, P.s, P.vx, P.vs, 2.8);
+      var st = m.sim.state, pm = st.mode, was = C.park, wasR = C.rails, i, e, q; others.length = 0; mateNear = false; others.push(P.x, P.s, P.vx, P.vs, 2.8);
       for (i = 0; i < mates.length; i++) { q = mates[i]; if (q !== m && q.on) otherY = q.sim.state.pos[1], mateNear = true, others.push(q.sim.state.pos[0], -q.sim.state.pos[2], q.sim.state.vel[0], -q.sim.state.vel[2], 2.6); }
       for (i = 0; i < strangers.length; i += 4) { var ex = strangers[i] - st.pos[0], ez = strangers[i + 1] - st.pos[2]; if (ex * ex + ez * ez < 1600) others.push(strangers[i], -strangers[i + 1], strangers[i + 2], -strangers[i + 3], 1.6); }
-      C.focusPark(m.sim.zone());
+      C.focusPark(m.sim.zone(), st.pos[0], -st.pos[2]);
       try {
         drive(m, dt); m.sim.step(dt, m.inp); aside(m, dt); apart(m, dt); bubble(m); st = m.sim.state;
-        if (st.mode === 'air' && pm !== 'air' && st.air) { var cfg = st.air.hop || st.air.rail ? null : trickFor(m, st.air.T), jid = st.air.from && st.air.from.jumpId, pl = { natural: cfg, jumps: {} }; if (jid) pl.jumps[jid] = cfg; m.pilot = cfg ? PARK.rivalAutopilot(PARK, C, pl) : null; m.lastT = st.air.T; m.lastCfg = cfg; }
+        if (st.mode === 'air' && pm !== 'air' && st.air) { var cfg = st.air.hop || st.air.rail || st.air.aim || st.air.railAp || (m.hit && m.hit.jib) ? null : trickFor(m, st.air.T), jid = st.air.from && st.air.from.jumpId, pl = { natural: cfg, jumps: {} }; if (jid) pl.jumps[jid] = cfg; m.pilot = cfg ? PARK.rivalAutopilot(PARK, C, pl) : null; m.lastT = st.air.T; m.lastCfg = cfg; }
         if (isFinite(st.pos[0] + st.pos[1] + st.pos[2] + st.vel[0])) { m.cut = false; draw(m); } else { m.sim.reset(); m.on = false; }
-      } finally { C.focusPark(was); }
+      } finally { C.focusPark(was); C.rails = wasR; }
       var ev = m.sim.drain(); for (i = 0; i < ev.length; i++) { e = ev[i];
         if (e.type === 'crash') { m.falls++; if (o.log) o.log(m, e, clock); }
-        if (e.type === 'trick' && e.rec.quality !== 'crash' && (e.rec.total || e.rec.flips || (e.rec.grabs && e.rec.grabs.length))) { m.tricks++; last = { m: m, rec: e.rec, t: clock }; if (e.rec.kind !== 'rail') { recent.push(last); if (recent.length > 8) recent.shift(); } for (q = 0; q < mates.length; q++) mates[q].say.t = 0; m.say.text = e.rec.name; m.say.t = 2.2; events.push({ type: 'trick', who: m.name, rec: e.rec }); }
+        if (e.type === 'trick' && e.rec.quality !== 'crash' && (e.rec.total || e.rec.flips || (e.rec.grabs && e.rec.grabs.length) || (e.rec.kind === 'rail' && !e.rec.flips && C.park === null))) { m.tricks++; last = { m: m, rec: e.rec, t: clock }; if (e.rec.kind !== 'rail') { recent.push(last); if (recent.length > 8) recent.shift(); } for (q = 0; q < mates.length; q++) mates[q].say.t = 0; m.say.text = e.rec.name; m.say.t = 2.2; events.push({ type: 'trick', who: m.name, rec: e.rec }); }
       }
     }
     // ---------------------------------------------------------------- the shouts: a few a minute at most, never the same one twice running, fewer as the day goes on
@@ -40961,7 +41192,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     if (st.pos[1] - y > 1.2 || n[1] < 0.6 || (C.fenceX && Math.abs(x) > C.fenceX - 1.5) || (C.marks && s > C.marks.finish - 2)) return false;
     if (C.rockAt && (C.rockAt(x, s) || C.rockAt(x, s + 3))) return false;
     if (O && ((O.solid && (O.solid(x, s) || O.solid(x, s + 4))) || (O.treeNear && O.treeNear(x, s, 1.6)))) return false;
-    for (i = 0; i < (C.rails || []).length; i++) { var r = C.rails[i]; if (Math.abs(x - r.x) < 1.6 && s > r.s0 - 6 && s < r.s1 + 1) return false; }
+    for (i = 0; i < (C.rails || []).length; i++) { var r = C.rails[i]; if (Math.abs(x - (r.fr ? C.railX(r, s) : r.x)) < 1.6 && s > r.s0 - 6 && s < r.s1 + 1) return false; }
     for (i = 0; i < (C.jumps || []).length; i++) { var j = C.jumps[i]; if (s > j.sTrans - 3 && s < j.sLip + 1.5 && Math.abs(x - j.x) < j.halfW + j.side) return false; }
     return true;
   }
