@@ -68,6 +68,7 @@ body.playing #hud { opacity: 1; }
 .plate small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); line-height: 1; }
 .plate b { display: block; font-family: var(--font-display); font-weight: 900; font-size: 28px; line-height: 1; margin-top: 2px; }
 #scoreBox { left: calc(12px + var(--sl)); width: 112px; }
+#score { transition: color .35s; } #score.line { color: #ffc65c; }
 #speedBox { right: calc(66px + var(--sr)); width: 66px; text-align: right; }
 body.open #speedBox { right: calc(120px + var(--sr)); }
 .hbtn { pointer-events: auto; position: absolute; top: calc(10px + var(--st)); width: 46px; height: 46px; border-radius: 4px; background: rgba(13,26,43,.84); display: grid; place-items: center; color: var(--snow); z-index: 6; }
@@ -523,6 +524,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     <p>Hold Jump on a straight line for the full racing tuck: the least drag there is, and you keep gaining speed. You can still carve in the tuck, and a finished turn sheds speed. Stick up gets you low too, and skates below about 30 mph. Crouch through a dip and stand up out of it to pump. Pull the stick back to check your speed, as much as you pull, and choose your landing: a check for just over the knuckle, standing tall for the top of the landing, the tuck for the bottom. The Brake button stops hard; in soft snow it is a pow slash, thrown to the side the stick points. In deep snow, slow skis sink: keep moving.</p>
     <h3>Butters</h3>
     <p>Hold Butter and the weight goes out over the tips (pull the stick back for the tails). The stick swings the skis round while you slide on. Let go and they carry on to the next line-up, forward or switch. Butter off a lip and the turn carries into the air: hold Jump on the in-run, slide your thumb onto Butter, and let go at the lip. It costs no speed. A quick tap of Butter is a hop 180.</p>
+    <p>Ride it out: hold Butter in the last half second of an air and a clean landing carries on round on the tips. Let go as the skis come onto the line: that pays the most. Push the stick against the spin to bring them back. Held too long, an edge catches. Three different tricks or more with nothing dead between them pay extra as a line.</p>
     <h3>Grabs</h3>
     <ul class="grid2">
       <li><b>Safety</b> no slide</li><li><b>Mute</b> slide left</li><li><b>Japan</b> slide right</li>
@@ -5314,6 +5316,12 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
   var ERR_EASE = 4 * DEG, EFH_CRASH_K = EFH_CRASH, LATE_CRASH = 0.85, PARK_AIR_CELL = 30, PARK_AIR_T = 0.6, RAIL_TILT_OK = 32 * DEG;
   var BAL_GROW = 0.9, BAL_NOISE = 0.45, BAL_CTRL = 2.6, BAL_AUTO = 1.3; // rail balance: how fast a lean grows, how much the rail chatters, stick authority, and the rider's own reflexes when the stick is left alone
   var BRAKE_W = 10, BRAKE_W_OFF = 7, SLASH_W = 13, SLASH_W_OFF = 7; // round 16, the drawn Brake: how quickly the skis come across and go back (rad/s, critically damped)
+  // (round 24) ride it out: Butter pressed under OUT_ARM s before the snow is the ride-out, after OUT_AIR s of air at least; the swing is drawn to half the spin's rate between OUT_LO and OUT_HI and dies away over OUT_COAST s; LINE_T: a line's clock (s of plain riding)
+  var OUT_ARM = 0.5, OUT_AIR = 0.45, OUT_LO = 200 * DEG, OUT_HI = 300 * DEG, OUT_COAST = 1.6, LINE_T = 3.5;
+  // let go within OUT_ON of the line-up ahead it pays in full, from OUT_LATE on the least; held past OUT_HOLD s
+  // the edges start to grab (a wobble, rising over a second): let go there and it washes out, held on past OUT_FALL - OUT_FALL_V x speed s and across the hill, an edge
+  // catches. OUT_LATE_T: Butter this soon after a touchdown, and held, is the ride-out too; OUT_ARM_R: the last of an air off a rail or a jib that it is pressed in
+  var OUT_ON = 50 * DEG, OUT_LATE = 130 * DEG, OUT_HOLD = 1.3, OUT_FALL = 5.2, OUT_FALL_V = 0.115, OUT_LATE_T = 0.2, OUT_ARM_R = 0.42;
   var HOP_SINK = 0.15; var MUTE_W = 20, MUTE_OFF = 0.5, MUTE_HOLD = 0.15; // round 16, the mute poke and pull: how quickly they come on (rad/s, a critically damped move: 90% in about 0.2 s), how long before the snow they are let go, how long one has to be held to be named
   var BUTTER_RATE = 300 * DEG, BUTTER_ACC = 1200 * DEG, BT_JERK = 12000 * DEG, BT_WMAX = 360 * DEG, BT_POP = 0.3, HOP_LEAD = 0.03, BTQ_T = 0.8, BT_SET_ACC = 3600 * DEG; // how fast the skis come round in a butter (rad/s), and how quickly that builds
   // deep snow (any snow preset with depth > 0): the skis ride at a depth that is a state of its own (st.sinkD, st.sinkV), sprung and damped like a
@@ -6456,6 +6464,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       if (a.flipOn || a.fRes) flipTurn(a, h, tl, fSame, a.uM);
       // ---- twist
       var al = alignOf(a), quick = quickA;
+      a.outOK = !a.hop && (quick ? !!a.railRec && !a.rail && tl < OUT_ARM_R : tl < OUT_ARM && a.t > 0.18); if (st.btEdge && a.outOK) st.btEdge = false; // (round 24: pressed this late it is the ride-out, see outStart)
       if ((st.tapEdge || st.btEdge) && !a.hop) { // the 180 button (Butter, in the air): one more half turn
         var d1 = Math.abs(sxL) > 0.25 ? sgn(sxL) : (sgn(a.wS) || a.relDir || (a.railRec && a.railRec.onDir) || 1);
         if (quick && a.kind === 'rail-swap') { /* (round 13) a switch-up has to be finished before the next one: the button does nothing in its hop */ }
@@ -6876,8 +6885,11 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
         st.bt = { end: a.butter, endS: a.butter, yaw: M.wrapPi(a.from.heading + yawT - st.heading), w: clamp(a.wS, -BT_WMAX, BT_WMAX), a: 0, t: 0.3, fin: 0, plan: null, acc: a.Psi + bqRem };
         if (Math.abs(st.bt.yaw) < 3 * DEG && Math.abs(a.wS) < 30 * DEG) butterEnd(); // (round in the air already: named and scored here, no press put back on)
       }
+      // (round 24, ride it out) Butter held as the snow comes up: a good landing goes straight onto the tips (or the tails) and the skis keep coming round
+      if (st.outArm && !bqOn && !PO && !headFirst && out === 'clean' && !short && !a.hop && a.t >= (a.railRec ? 0.12 : OUT_AIR) && keep > 4) outStart(a, aligned, rel, landSw);
+      st.outLate = !st.bt && !PO && !headFirst && out === 'clean' && !short && !a.hop && a.t >= (a.railRec ? 0.12 : OUT_AIR) && keep > 4 ? { t: st.t, dir: Math.abs(a.Psi) > 100 * DEG && !a.flipOn ? sgn(a.Psi) : 0, w: clamp(0.5 * Math.abs(a.L || 0), OUT_LO, OUT_HI), of: null, plain: !!trivial } : null;
       updateGroundQ(1);
-      if (trivial) { if (out === 'crash') startCrash(why); return; }
+      if (trivial) { if (st.bt && st.bt.out) st.bt.out.plain = true; if (out === 'crash') startCrash(why); return; }
       var rec = a.railRec ? scoreRail(a, ach.tw, landSw, out) : scoreAir(a, ach, landSw, out, efh, tilt, eh, short);
       // each kicker, rail and box scores once per run; so does each named natural feature, and each coarse cell of open terrain
       var key = a.railRec ? 'rail:' + a.railRec.r.id : nat ? 'hit:' + nat.id : parkAir ? 'air:' + Math.floor(-z / PARK_AIR_CELL) : 'jump:' + a.from.jumpId;
@@ -6925,8 +6937,9 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       if (out === 'sketchy') { st.sketch = 1; st.handDrag = (rnd() < 0.5 ? -1 : 1) * (tilt > TILT_CLEAN ? 0.9 : 0.3); st.backseat = efh > EFH_HEAVY ? 0.9 : 0.4; }
       if (rec.stomped || (rec.kind === 'rail' && out === 'clean' && rec.styleParts && rec.styleParts['Clean off'] >= 15)) { st.abT = 0; st.abK = 1; } // (round 12: the afterbang comes once the landing is soaked up: see afterbangStep) // (a rail put down square is ridden away from just as loose)
       if (out === 'clean' && (a.big || (rec.stomped && a.t > 1.4))) { st.stoke = 1; rec.big = a.big > 0; if (a.big) st.compress = 1; } // a deep compression and a strong ride-away
+      if (st.bt && st.bt.out) { st.bt.out.of = rec; st.stoke = 0; } if (st.outLate) st.outLate.of = rec;
       st.score += rec.points; st.tricks.push(rec);
-      emit({ type: 'trick', rec: rec });
+      emit({ type: 'trick', rec: rec }); chainAdd(rec);
     }
     function jumpById(id) { for (var i = 0; i < C.jumps.length; i++) if (C.jumps[i].id === id) return C.jumps[i]; if (C.sideHits) for (i = 0; i < C.sideHits.length; i++) if (C.sideHits[i].id === id) return C.sideHits[i]; return null; } // (round 11: or a side hit)
     // ---------------------------------------------------------- scoring (v9): one scale for jumps, rails, butters, slashes and natural hits
@@ -7138,7 +7151,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       var R = a.railRec, q = R.slipped ? 'sketchy' : 'clean', rec = scoreRail(a, 0, false, q, true);
       bankKey(rec, 'rail:' + R.r.id);
       rec.quality = q; rec.why = R.slipped ? 'Came off the ' + (R.r.kind === 'box' ? 'box' : 'rail') + ' early' : ''; rec.efh = 0; rec.airtime = a.t; rec.s = -st.pos[2]; rec.transfer = true;
-      st.score += rec.points; st.tricks.push(rec); emit({ type: 'trick', rec: rec });
+      st.score += rec.points; st.tricks.push(rec); emit({ type: 'trick', rec: rec }); chainAdd(rec);
     }
     function scoreRail(a, twAch, landSw, out, noOut) {
       var R = a.railRec, r = R.r, ex = noOut ? 0 : Math.round(Math.abs(a.Psi) / (PI / 2)) * 90, F = featDiff(r), box = r.kind === 'box';
@@ -7565,7 +7578,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     })();
     var RG_W = RG_M.map(function (m) { return 1 / m; }), RG_SUB = 2, RG_ITER = 6;
 
-    function startCrash(why, opt) { st.line = null;
+    function startCrash(why, opt) { st.line = null; if (st.chain) chainEnd(true);
       opt = opt || {};
       var center = st.mode !== 'air' ? M.addScaled(st.pos, st.up, LEG) : st.pos.slice(); // the body's center
       var q = st.q, v = st.vel, w = (st.angV || [0, 0, 0]).slice(), i, hs = H_STEP / RG_SUB;
@@ -8404,10 +8417,11 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       var v0 = M.len(st.vel), bt = st.bt, wantBt = !!inp.butter && !done && v0 > 2.5;
       if (wantBt && !bt) bt = st.bt = { end: inp.pitch < -0.3 ? -1 : 1, yaw: 0, w: 0, t: 0, fin: null };
       if (bt && wantBt) bt.fin = null;
-      else if (bt && bt.fin === null && bt.t < 0.2 && Math.abs(bt.yaw) < 0.4 && !crouching) { st.bt = bt = null; st.hopDir = inp.steer > 0.25 ? -1 : 1; st.hopReq = true; } // a quick tap: hop 180 on the next step
+      else if (bt && bt.fin === null && bt.t < 0.2 && Math.abs(bt.yaw) < 0.4 && !crouching) { var bt0 = bt; st.bt = bt = null; if (bt0.out && bt0.yaw) { st.heading = M.wrapPi(st.heading + bt0.yaw); st.rec = { tgt: M.wrapPi(st.heading - bt0.yaw), t: 0.25, v: bt0.w, w: 14 }; } st.hopDir = inp.steer > 0.25 ? -1 : 1; st.hopReq = !bt0.out; } // a quick tap: hop 180 on the next step
       else if (bt && bt.fin === null) { // let go: the skis carry on round to the next line-up with the direction of travel, forward or switch, and set down there
         var kb = bt.yaw / PI, db = Math.abs(bt.w) > 120 * DEG ? sgn(bt.w) : 0;
         bt.fin = (db > 0 ? Math.ceil(kb - 0.12) : db < 0 ? Math.floor(kb + 0.12) : Math.round(kb)) * PI;
+        if (bt.out) { if (bt.out.back !== null) bt.fin = bt.out.back; bt.out.rem = Math.abs(bt.fin - bt.yaw); }   // (round 24: how far from the line-up he let go: see outEnd)
       }
       if (bt) {
         bt.t += h;
@@ -8419,12 +8433,23 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
         if (bt.fin === null) {
           if (Math.abs(inp.pitch) > 0.4) bt.end = sgn(inp.pitch);
           var accB = clamp((clamp(-inp.steer * BUTTER_RATE * HND.butter, -BT_WMAX, BT_WMAX) - bt.w) / 0.12, -BUTTER_ACC, BUTTER_ACC); // (round 16: a held butter turns at 180 to 360 deg/s, never faster, whatever the skis or board)
+          if (bt.out) { var oS = bt.out, agn = oS.dir && Math.abs(inp.steer) > 0.25 && sgn(-inp.steer) !== oS.dir;
+            if (agn && oS.back === null) oS.back = Math.floor(Math.abs(bt.yaw) / PI + 0.08) * PI * sgn(bt.yaw);   // (against the spin: back to the line-up the skis came from, and no further)
+            else if (!agn) oS.back = null;
+            if (oS.back !== null) accB = clamp((clamp((oS.back - bt.yaw) * 8, -BT_WMAX, BT_WMAX) - bt.w) / 0.08, -1.5 * BUTTER_ACC, 1.5 * BUTTER_ACC);
+          }
+          if (bt.out && bt.out.back === null && !(Math.abs(inp.steer) > 0.25)) accB = clamp((bt.out.dir * Math.max(bt.out.w * Math.exp(-bt.t / OUT_COAST), bt.out.wob ? 110 * DEG : 0) - bt.w) / 0.12, -BUTTER_ACC, BUTTER_ACC); // (round 24: riding out of a spin the swing runs on by itself and dies away; the stick pushes it on or brings it back)
           bt.a = (bt.a || 0) + clamp(accB - (bt.a || 0), -BT_JERK * h, BT_JERK * h);
           bt.w += bt.a * h; bt.yaw += bt.w * h; bt.plan = null;
+          // held too long: the edges grab at the snow more and more (the body wobbles, the skis scrub), and in the end one catches with the rider across the hill
+          if (!bt.out && bt.t >= OUT_LATE_T && bt.t - h < OUT_LATE_T && st.outLate && st.t - bt.t - st.outLate.t < OUT_LATE_T) { var oL = st.outLate; bt.out = { dir: oL.dir, w: oL.w, of: oL.of, plain: oL.plain, back: null, rem: 0 }; }
+          if (bt.out && bt.out.dir && bt.t > OUT_HOLD) { var wb0 = bt.out.wob || 0; bt.out.wob = clamp(bt.t - OUT_HOLD, 0, 1); st.sketch = Math.max(st.sketch || 0, 0.5 * bt.out.wob);
+            if (!wb0 || Math.floor(wb0 * 6) !== Math.floor(bt.out.wob * 6)) emit({ type: 'edgeTick', k: bt.out.wob });
+            if (bt.t > Math.max(OUT_HOLD + 0.7, OUT_FALL - OUT_FALL_V * v0) && v0 > 5 && Math.abs(Math.sin(bt.yaw)) > 0.6) { st.heading = M.wrapPi(st.heading + bt.yaw); st.bt = null; st.butterMu = 0; updateGroundQ(true); startCrash('Held the butter too long: caught an edge', { feet: 0.4 }); return; } }
         } else {
           if (!bt.plan) {
             var remB = bt.fin - bt.yaw, awB = Math.abs(bt.w); if (sgn(bt.w) === sgn(remB) && Math.abs(remB) < awB * awB / (2 * BT_SET_ACC)) remB = sgn(bt.w) * awB * awB / (2 * BT_SET_ACC); // (round 16: let go right on the line still turning, the skis run a few degrees past as they are set down and skid back (st.rec); they were stopped in 2 degrees and thrown back at 130 deg/s)
-            var TB = clamp(awB > 0.2 && sgn(bt.w) === sgn(remB) ? Q_NAT * Math.abs(remB) / awB : 0.25 + 0.6 * Math.abs(remB), 0.15, 0.9), a0B = clamp(bt.a || 0, -BUTTER_ACC, BUTTER_ACC), T2B = TB * TB, T3B = T2B * TB;
+            var TB = clamp(awB > 0.2 && sgn(bt.w) === sgn(remB) ? Q_NAT * Math.abs(remB) / awB : 0.25 + 0.6 * Math.abs(remB), 0.15, bt.out ? Math.max(0.5, Math.abs(remB) / 4) : 0.9), a0B = clamp(bt.a || 0, -BUTTER_ACC, BUTTER_ACC), T2B = TB * TB, T3B = T2B * TB;
             bt.plan = { T: TB, s: 0, p0: bt.yaw, end: bt.yaw + remB, c: [bt.w, 0.5 * a0B, (20 * remB - 12 * bt.w * TB - 3 * a0B * T2B) / (2 * T3B), (-30 * remB + 16 * bt.w * TB + 3 * a0B * T2B) / (2 * T3B * TB), (12 * remB - 6 * bt.w * TB - a0B * T2B) / (2 * T3B * T2B)] };
           }
           var PB = bt.plan, cB = PB.c, xB = Math.min(PB.T, PB.s + h); PB.s = xB;
@@ -8434,12 +8459,19 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
         }
         if (bt) bt.endS += clamp(bt.end - bt.endS, -6 * h, 6 * h);
       }
-      st.butterMu = bt && !crouching ? 0.012 + 0.04 * Math.abs(Math.sin(bt.yaw)) : 0; // pressed and wound for a jump the skis are kept running: a butter off the lip costs no speed
-      var prs = bt ? (bt.endS !== undefined ? bt.endS : bt.end) : 0;
+      st.butterMu = bt && !crouching ? 0.012 + 0.04 * Math.abs(Math.sin(bt.yaw)) + (bt.out && bt.out.wob ? 0.12 * bt.out.wob : 0) : 0; // pressed and wound for a jump the skis are kept running: a butter off the lip costs no speed
+      var prs = bt ? (bt.endS !== undefined ? bt.endS : bt.end) : 0; if (bt && bt.out && bt.plan) prs *= 1 - 0.75 * M.smooth(0.35, 1, bt.plan.s / bt.plan.T); // (round 24: the far ends come down as the skis come onto the line)
+      if (bt && bt.out && !bt.out.dir) prs *= 0.62; // (straight down the hill a press is a light one: the body stays over the boots)
       st.press += (prs - st.press) * Math.min(1, h * 7);
       // (round 16, for the rig) st.btFlex 0..1: how far the loaded ski or board is bent (more as the swing loads it, most pressed under a crouch); st.btLead -1..1: the
       // shoulders ahead of the skis (+ = to the left) all through the swing, most while it builds, and against it while it is stopped: the body leads a butter, the skis follow
       st.btFlex = (st.btFlex || 0) + ((bt ? Math.abs(prs) * (crouching ? 1 : 0.65 + 0.35 * Math.min(1, Math.abs(bt.w) / BUTTER_RATE)) : 0) - (st.btFlex || 0)) * Math.min(1, h * 9);
+      // (round 24) st.outK 0..1: riding out of a landing, for the rig; st.outF 0..1: how deep the legs are in it. They take the landing (deep), come up long and light as the
+      // skis swing across the hill, and give again as they are set down on the line; a press held straight pumps slowly
+      var oB = bt && bt.out; st.outK = (st.outK || 0) + ((oB ? 1 : 0) - (st.outK || 0)) * Math.min(1, h * (oB ? 16 : 6));
+      st.outW = (st.outW || 0) + ((oB && oB.wob || 0) - (st.outW || 0)) * Math.min(1, h * (oB ? 20 : 4));
+      if (oB) { var oC = Math.cos(bt.yaw), oW = M.smooth(0.3, 1.5, Math.abs(bt.w)); st.outF = (st.outF || 0) + clamp(lerp(0.5 + 0.28 * Math.cos(bt.t * 5), 0.08 + 0.92 * oC * oC, oW) * (bt.t < 0.1 ? 0.6 + 4 * bt.t : 1) - (st.outF || 0), -5 * h, 5 * h); }
+      else if (st.outK < 0.01) st.outF = 0.4;
       st.btLead = (st.btLead || 0) + ((bt ? clamp(0.6 * bt.w / BUTTER_RATE + 0.6 * (bt.a || 0) / BUTTER_ACC, -1, 1) : 0) - (st.btLead || 0)) * Math.min(1, h * 10); // (open into the turn all the way round, most as it starts, against it as it is put down)
       var brake = done ? 1 : (inp.brake && !bt ? 1 : 0); // the Brake button: skis thrown sideways, a speed check. The stick never brakes, so it is free to set a flip.
       if (st.getup > 0.42) brake = Math.max(brake, 0.85); // getting up: the skis are still dug in across the hill (as the rig draws them) until the rider is over them
@@ -8768,6 +8800,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       if (off > 55 * DEG) { st.vel = M.scale(st.vel, 0.6); st.sketch = 1; }
       var tgt = M.wrapPi(st.heading + half * PI);
       st.heading = M.wrapPi(st.heading + bt.yaw); st.rec = Math.abs(M.wrapPi(tgt - st.heading)) > 0.5 * DEG ? { tgt: tgt, t: 0.25, v: 0, w: 14 } : null; // the last few degrees skid round (round 12: none left after a butter that came round on its own; a spring, not a snap, when there are)
+      if (bt.out) { outEnd(bt, off, n, sp); return; }
       if (n >= 1 && st.run === 'run') {
         var used = st.buttersScored || 0, nm = (bt.end > 0 ? 'Nose' : 'Tail') + ' Butter ' + n * 180, rep;
         if (BRD) nm = (bFs(sgn(totB), st.sw, BRD.k) ? 'Frontside ' : 'Backside ') + (bt.end > 0 ? 'Nose' : 'Tail') + (n === 1 ? ' Roll 180' : ' Butter ' + n * 180); // (round 12) a snowboard: Frontside Nose Roll 180, Backside Tail Butter 360
@@ -8780,8 +8813,62 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
           style: sB.style, styleParts: sB.parts, tags: tB, dir: sgn(totB), repeat: rep > 0 };
         rec.callout = calloutOf(rec);
         st.score += pts; if (pts > 0) st.tricks.push(rec);
-        emit({ type: 'trick', rec: rec });
+        emit({ type: 'trick', rec: rec }); chainAdd(rec);
       }
+    }
+
+    // ---------------------------------------------------------- ride it out, and the line (round 24)
+    // A landing is the start of the next move. Butter pressed in the last OUT_ARM s of an air (or held since) and the landing put down clean: the rider comes
+    // down onto the tips (stick back: the tails) with the legs still soaking it up, and what is left of the spin carries on round on the pressed ends. Let go and
+    // the skis come down on the next line-up, forward or switch. The stick pushes it further round, or against the spin brings it back. Nothing is thrown that the
+    // air did not bring: the swing starts at the rate the body lands with and is drawn in from the spin's own momentum, never past BT_WMAX.
+    function outStart(a, aligned, rel, landSw) {
+      var tw = Math.abs(a.Psi) > 100 * DEG && !a.flipOn ? sgn(a.Psi) : Math.abs(a.wS) > 60 * DEG ? sgn(a.wS) : 0, L = Math.abs(a.L || 0), end = (st.inP || 0) < -0.3 ? -1 : 1;
+      st.rec = null; st.heading = aligned;
+      st.bt = { end: end, endS: 0.35 * end, yaw: M.wrapPi(landSw ? rel + PI : rel), w: clamp(a.wS, -BT_WMAX, BT_WMAX), a: 0, t: 0, fin: null, acc: 0,
+        out: { dir: tw, w: tw ? clamp(0.5 * L, OUT_LO, OUT_HI) : 0, of: null, plain: false, back: null, rem: 0 } };
+      st.press = 0.25 * end;
+    }
+    function outEnd(bt, off, n, sp) {
+      st.abT = 0.1; st.abK = 1; // (and ridden away from loose)
+      var o = bt.out, hold = bt.t, wsh = o.wob || 0, tm = (1 - M.smooth(OUT_ON, OUT_LATE, o.rem)) * (1 - wsh), nm = (bt.end > 0 ? 'Nose' : 'Tail') + (n ? ' Butter ' + n * 180 : ' Press') + ' Out', rep = st.names[nm] || 0;
+      if (wsh > 0.15) { st.vel = M.scale(st.vel, 1 - 0.3 * wsh); st.sketch = 1; st.handDrag = (o.dir || 1) * 0.6; st.abK = 0; } // (washed out: it comes round, but the speed and the pay are gone)
+      if (o.of && wsh < 0.3) o.of.rideOut = n || 0.5;
+      if (st.run !== 'run' || o.plain && !n || !n && hold < 0.5) return;
+      // paid by how far round and by the trick it came out of: a 180 out of a big one is harder than out of a small one
+      var d = ((n ? 70 * n + 20 * (n - 1) : 40 * Math.min(1, hold)) + 0.16 * Math.min(1500, o.of ? o.of.diff || 0 : 0)) * Math.pow(0.6, rep) * (0.55 + 0.75 * tm) * (1 - M.smooth(0.1, 0.5, wsh)),
+          sO = partsOf({ Timing: 45 * tm, Speed: 30 * ramp(sp, 3, 9), Finish: off > 30 * DEG ? 0 : 25 }), pts = r5(d * execOf(sO.style));
+      var rec = { kind: 'butter', out: true, name: nm, points: pts, diff: Math.round(d), exec: Math.round(execOf(sO.style) * 1000) / 1000, quality: off > 30 * DEG || wsh > 0.15 ? 'sketchy' : 'clean', why: wsh > 0.15 ? 'Held too long' : off > 30 * DEG ? 'Came down crooked' : '',
+        style: sO.style, styleParts: sO.parts, tags: [n || o.back !== null ? tm > 0.8 ? 'Let go on the line' : tm < 0.25 ? 'Let go late' : '' : ''].filter(Boolean), dir: sgn(bt.yaw), repeat: false, efh: 0, grabs: [], total: 0, flips: 0, airtime: 0, tilt: 0, Tpred: 0, yawErr: 0, s: -st.pos[2], timing: Math.round(tm * 100) / 100 };
+      rec.callout = calloutOf(rec); st.names[nm] = rep + 1; st.score += pts; if (pts > 0) st.tricks.push(rec); emit({ type: 'trick', rec: rec }); chainAdd(rec);
+    }
+    // The line: tricks with nothing dead between them. Each clean one opens LINE_T s of riding; being in the air, on a rail, in a butter or a slash, or wound up for
+    // the next one stops the clock. Three different tricks or more pay a share of what they were worth when the line is ridden away from; a fall loses it.
+    function chainAdd(rec) {
+      if (LITE || !rec || rec.line || rec.quality === 'crash') return;
+      var K = st.chain, plain = rec.kind !== 'rail' && rec.kind !== 'butter' && rec.kind !== 'slash' && !(rec.total >= 180 || rec.flips > 0 || (rec.grabs && rec.grabs.length));
+      if (plain || !(rec.points > 0) && !K) return;
+      if (rec.quality === 'sketchy') { if (K) K.left = Math.max(K.left, 0.5 * LINE_T); return; } // (saved, not added)
+      if (!K) K = st.chain = { n: 0, sum: 0, left: 0, windT: 0, names: {}, did: {}, butters: 0, fills: 0, first: rec.name };
+      var fill = rec.kind === 'butter' && !rec.out; if (fill && K.did[rec.name]) return; K.did[rec.name] = 1; if (rec.kind === 'butter') K.butters++; // (butters fill the line, they do not make it: never more of them than of everything else, and the same one again does not keep it alive)
+      if (!K.names[rec.name] && rec.points > 0 && !(fill && K.fills >= K.n - K.fills)) { if (fill) K.fills++; K.names[rec.name] = 1; K.n++; K.sum += rec.points; emit({ type: 'link', n: K.n }); }
+      K.left = Math.max(K.left, LINE_T * (rec.kind === 'butter' ? Math.pow(0.8, K.butters - 1) : 1));
+    }
+    function chainStep(h) {
+      var K = st.chain; if (!K) return;
+      if (st.run !== 'run') { chainEnd(); return; }
+      if (st.mode === 'crash' || st.crash) { chainEnd(true); return; }
+      if (st.mode !== 'ground' || (st.bt && st.bt.t < 1.5) || st.slashing || st.crouch > 0.15 && K.windT < 2) { if (st.crouch > 0.15 && st.mode === 'ground') K.windT += h; return; }
+      K.windT = st.crouch > 0.15 ? K.windT : 0; K.left -= h; if (K.left <= 0) chainEnd();
+    }
+    // What a line pays: LINE_PAY of what its tricks were worth, half of that when a fall ends it, and never so much that lines are more than a quarter of what
+    // the lap has scored without them (so never over a fifth of the lap's total). st.chainPaid: what lines have paid this lap.
+    function chainEnd(fell) {
+      var K = st.chain; st.chain = null; if (!K || K.n < 3) return;
+      var paid = st.chainPaid || 0, pts = r5(Math.min(K.sum * Math.min(0.25, 0.1 + 0.05 * (K.n - 3)) * (fell ? 0.5 : 1), 0.25 * (st.score - paid) - paid));
+      if (pts < 5) { if (K.n < 5 || fell) return; pts = 5; }
+      var rec = { kind: 'slash', line: true, chain: K.n, name: 'Line of ' + K.n, points: pts, diff: pts, exec: 1, quality: 'clean', why: '', style: 0, styleParts: {}, tags: [], s: -st.pos[2], efh: 0, airtime: 0, tilt: 0, Tpred: 0, yawErr: 0, grabs: [], total: 0, flips: 0 };
+      rec.callout = calloutOf(rec); st.chainPaid = paid + pts; st.score += pts; st.tricks.push(rec); emit({ type: 'trick', rec: rec });
     }
 
     // ---------------------------------------------------------- the stop at the bottom (v10)
@@ -8882,6 +8969,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
 
     function finish() {
       st.stop = null;
+      if (st.chain) chainEnd();   // (round 24: a line ridden over the finish is paid)
       st.run = 'done';
       if (st.finished) { emit({ type: 'finish', again: true, score: st.score, bonus: st.bonus, tricks: st.tricks.slice(), time: st.runT, crashes: st.crashes }); return; } // (back at the bottom after a drop-in from a pin: the run's bonus is paid once)
       st.finished = true;
@@ -8957,6 +9045,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       st.t += h; if (st.run === 'run') st.runT += h;
       if (C.focus) zoneStep(false);
       st.tapEdge = !!inp.switchTap && !st.tapPrev; st.tapPrev = !!inp.switchTap; st.btEdge = !!inp.butter && !st.btPrev; st.btPrev = !!inp.butter;
+      st.outArm = !!inp.butter; chainStep(h);
       // a quick tap of the Butter button is the hop 180 (round 16: after HOP_SINK s of sinking for it, st.hopW, drawn from pose.hopSink: the legs load before they pop)
       if (st.hopReq) { st.hopW = (st.hopW || 0) + h; if (st.hopW >= HOP_SINK || st.mode !== 'ground') { st.tapEdge = true; st.hopReq = false; st.hopW = 0; } } else if (st.hopW) st.hopW = 0;
       st.pS = st.inS || 0; st.pP = st.inP || 0; st.inS = inp.steer || 0; st.inP = inp.pitch || 0;
@@ -9060,8 +9149,12 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
         var q0 = M.qFromUpForward(st.up, M.yawDir(st.heading)), arm = [0, 0, -0.5 * (st.bt.endS !== undefined ? st.bt.endS : st.bt.end) * M.smooth(0, 0.2, st.bt.t)];
         origin = M.add(origin, M.sub(M.qRot(q0, arm), M.qRot(st.q, arm)));
       }
+      // (round 24) where the slope runs out (or into a roll) the snow rises under the loaded end faster than under the boots: the rider stands on that end, so nothing of it is drawn in the snow
+      if (st.mode === 'ground' && st.bt && st.bt.out && st.sinkD < 0.05) { var oUp = 0, oE = st.bt.endS !== undefined ? st.bt.endS : st.bt.end, oI, oP; for (oI = 0; oI < 6; oI++) { oP = M.add(origin, M.qRot(st.q, [oI % 2 ? 0.17 : -0.17, 0, -oE * (0.45 + 0.22 * (oI >> 1))])); oUp = Math.max(oUp, C.H(oP[0], oP[2]) - oP[1]); } st.outUp = Math.min(0.12, oUp + 0.014 * Math.abs(oE)); }
+      else st.outUp = st.outUp > 0.001 ? st.outUp * 0.85 : 0;
+      if (st.outUp && st.mode === 'ground') origin = [origin[0], origin[1] + st.outUp, origin[2]];
       var v = M.len(st.vel), pose = { mode: 'ride', time: st.t, styleSeed: st.styleSeed };
-      if (st.mode === 'ground' && st.sinkD > 0.005) origin = M.addScaled(origin, st.up, -st.sinkD); // riding under the surface of deep snow
+      if (st.mode === 'ground' && st.sinkD > 0.005) origin = M.addScaled(origin, st.up, -st.sinkD * (1 - 0.5 * (st.outK || 0))); // (round 24: a press stands up out of it) riding under the surface of deep snow
       else if (st.mode === 'air' && a && a.sink0 > 0.005 && a.from && a.from.up) { var kSk = 1 - M.smooth(0, DROP_EASE, a.t - (1 - al) * H_STEP); if (kSk > 0) origin = M.addScaled(origin, a.from.up, -a.sink0 * kSk); } // (round 15: and coming up out of it after a takeoff, not in one frame)
       if (st.mode === 'ground') {
         pose.crouch = Math.max(st.crouch, 0); pose.compress = st.compress; pose.low = Math.min(1, st.low) * (1 - clamp(st.skate, 0, 1)); var ckV = st.gndT === st.t ? st.check || 0 : 0; pose.brake = st.brakeP || 0; pose.check = ckV; pose.checkDir = st.checkDir || 1; // (round 14: pose.check, 0..1, the speed check on the stick, and pose.checkDir, the side the tips are thrown to, + = left; pose.brake is the Brake button's alone) // (round 13: skating is drawn as skating, not as the speed stance it shares the stick with)
@@ -9072,7 +9165,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
         pose.getup = st.getup || 0; pose.platform = st.plat || 0; pose.rebound = st.reb || 0; pose.bounce = st.bounce || 0; pose.flow = st.flow || 0; pose.turnDir = st.turnDir || 0; pose.faceShot = st.faceShot || 0; // (the powder turn cycle: SPEC.md, Pose additions v8, continued)
         pose.skate = st.skate; pose.skatePhase = st.skatePhase; pose.dpole = st.dpole || 0; pose.gforce = st.gf; // (round 13: pose.dpole, 0..1, the double pole)
         if (st.piv) { pose.pivot = st.piv.k; pose.pivotPh = st.piv.ph; pose.pivotDir = st.piv.dir || 1; pose.hop = st.piv.hy; origin = M.addScaled(origin, st.up, st.piv.hy); } // (round 13, snowboard: the pivot run)
-        pose.afterbang = st.afterbang; pose.press = st.press; pose.butter = st.bt ? clamp(st.bt.w / BUTTER_RATE, -1, 1) : 0; pose.butterFlex = st.btFlex || 0; pose.butterW = st.bt ? st.bt.w : 0; pose.butterLead = st.btLead || 0; pose.hopSink = st.hopW ? M.smooth(0, 1, st.hopW / HOP_SINK) : st.bt && st.crouch > 0 ? clamp(st.crouch, 0, 1) : 0; // (round 16: butterFlex 0..1 the bend of the loaded ski or board, butterW the swing in rad/s (+ = left), butterLead -1..1 the shoulders ahead of the skis; the first three had fallen into the comment above in round 13; test/v8_butter16.js keeps them live)
+        pose.afterbang = st.afterbang; pose.press = st.press; pose.butter = st.bt ? clamp(st.bt.w / BUTTER_RATE, -1, 1) : 0; pose.butterFlex = st.btFlex || 0; pose.butterW = st.bt ? st.bt.w : 0; pose.butterLead = st.btLead || 0; pose.rideOut = st.outK || 0; pose.rideFlex = st.outF || 0; pose.rideWob = st.outW || 0; pose.hopSink = st.hopW ? M.smooth(0, 1, st.hopW / HOP_SINK) : st.bt && st.crouch > 0 ? clamp(st.crouch, 0, 1) : 0; // (round 16: butterFlex 0..1 the bend of the loaded ski or board, butterW the swing in rad/s (+ = left), butterLead -1..1 the shoulders ahead of the skis; the first three had fallen into the comment above in round 13; test/v8_butter16.js keeps them live)
         // lean is in the body frame (+ = the skier's own right): into the turn, which is the other side of the body when riding switch
         pose.lean = clamp(-st.latS / (TURN_G * 0.85), -1, 1) * (st.sw ? -1 : 1); pose['switch'] = st.sw ? 1 : 0; pose.lookSide = -1;
         // the wind-up shows in the shoulders: wound away from the way the skis are carving, ready to unwind
@@ -9227,7 +9320,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     reset();
     // ---------------------------------------------------------- session tools on the open mountain (v8)
     function standAt(x, s, speed, dx, ds, name) { // stand the rider on the snow at a spot, facing (dx, ds) (default: down the fall line), with the run going on
-      st.line = null; st.crash = null; st.air = null; st.rail = null; st.mode = 'ground'; st.inPipe = false; st.steerS = 0; st.pivotT = 0; st.rec = null; st.compress = 0; st.sketch = 0; st.stuckT = 0; st.approach = null; st.apprTimer = 0;
+      st.line = null; st.chain = null; st.chainPaid = 0; st.outLate = null; st.outK = 0; st.outF = 0.4; st.crash = null; st.air = null; st.rail = null; st.mode = 'ground'; st.inPipe = false; st.steerS = 0; st.pivotT = 0; st.rec = null; st.compress = 0; st.sketch = 0; st.stuckT = 0; st.approach = null; st.apprTimer = 0;
       st.wind = 0; st.crouch = 0; st.crouchT = 0; st.jumpWas = false; st.bt = null; st.butterMu = 0; st.sinkD = 0; st.sinkV = 0; st.ext = 0; st.slashing = null; st.slash = 0; st.N = G; st.sw = false; st.qLast = null;
       st.getup = 0; st.getupHold = false; st.absorb = 0; st.stoke = 0; st.impact = 0;
       var z = -s, t = downhillTangent(x, z);
@@ -9242,7 +9335,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     function placeAt(x, s, dx, ds, speed) {
       if (!C.focus) return null; var r = standAt(x, s, speed || 0, dx, ds, 'Dropped in'); st.standing = false; st.standT = 0; st.lipK = 0; if (!speed) { st.vel = [0, 0, 0]; if (WLD) { st.standing = true; st.standK = 1; st.standV = 0; st.standHop = 0; st.hopReq = false; st.standLatch = false; } } return r;
     }
-    function newLap() { var o = { score: st.score, tricks: st.tricks.length, crashes: st.crashes }; st.score = 0; st.tricks = []; st.used = {}; st.dirs = {}; st.grabsUsed = {}; st.names = {}; st.best = {}; st.hits = 0; st.maxAir = 0; st.slashes = 0; st.line = null; return o; }
+    function newLap() { if (st.chain) chainEnd(); st.chainPaid = 0; var o = { score: st.score, tricks: st.tricks.length, crashes: st.crashes }; st.score = 0; st.tricks = []; st.used = {}; st.dirs = {}; st.grabsUsed = {}; st.names = {}; st.best = {}; st.hits = 0; st.maxAir = 0; st.slashes = 0; st.line = null; return o; }
     function dropAt(x, s) { if (!OPEN) return null; var rp = OPEN.safeSpot && OPEN.safeSpot(x, s) ? { x: x, s: s } : OPEN.respawn(x, s - 6); return standAt(rp.x, rp.s, 2.5, undefined, undefined, 'Dropped in'); }
     function pin() { if (!OPEN || st.mode !== 'ground' || st.run === 'ready') return null; st.pin = { x: st.pos[0], s: -st.pos[2] }; emit({ type: 'pin', x: st.pin.x, s: st.pin.s }); return { x: st.pin.x, s: st.pin.s }; }
     function toPin() { return OPEN && st.pin ? dropAt(st.pin.x, st.pin.s) : null; }
@@ -9459,6 +9552,10 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
   var TAU_CRASH = 0.026;
   var LAND_GIVE = 2.4;        // (round 15) m/s of downward speed given to the hips on a touchdown, per unit of pose.compress
   var STOP_YAW = 78, STOP_LEAN = 0.40, STOP_SINK = 0.06, STOP_EDGE = 44, STOP_EDGE0 = 14, STOP_WEDGE_V = 1.3;   // (round 16) the hockey stop: skis across (deg), hips up the hill of the feet (m) and lower (m) at speed, edge angle at speed and standing (deg); Brake is a wedge only under this speed (m/s)
+  // (round 24) riding out of a landing on the tips or the tails (pose.rideOut 0..1, pose.rideFlex 0..1 how deep the legs are): the shin stays inside what a boot
+  // gives (OUT_SHIN: deg forward of square to the ski, tall and deep; nose and tail), the thigh folds back over it so the hips ride OUT_HIP m ahead of the boots (tall, deep), the
+  // skis pitch OUT_PITCH deg and bend. SHIN and THIGH set the height, so a deeper leg sinks the rider by itself.
+  var OUT_SHIN = [10, 14], OUT_SHIN_T = [8, 18], OUT_HIP = [0.07, 0.02], OUT_THIGH_T = [26, 50], OUT_PITCH = 17, OUT_ANK = 0.54;
   var BUTTER_W1 = 6.98, BUTTER_HIP_N = [0.975, -0.49], BUTTER_HIP_T = [0.98, 0.54], BUTTER_INC = 9, BUTTER_PITCH = 21.2;   // (round 16) butters on skis: the yaw rate drawn as a full swing (rad/s), hips [up, back] over the loaded end for a nose and a tail butter (m), lean into the turn (deg)
   var ONEFOOT_H = 0.21, ONEFOOT_FWD = 0.31, ONEFOOT_X = 0.17, ONEFOOT_OUT = 0.36, ONEFOOT_TIP = 13;   // (round 16) the one-foot slide: the lifted ski's base above the rail (m), ahead of the other boot (m), beside the body (m), tip up (deg)
   var BONK_AT = 0.62, BONK_AT_B = 0.55, BONK_TILT = 0.76, BONK_MAX = [1.30, 0.91, 1.12, 0.90];   // (BONK_MAX: the farthest the touched point can be below the body's center, m: skis ends, skis base, board ends, board base)
@@ -10081,7 +10178,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       var bang = bangEnv * (1 - tow) * (1 - claim);
       // butter (nose / tail press on snow): its own stance, so the crouch that may come with it only sinks it a little.
       // A butter is never a speed check, even though the stick is back in a tail butter.
-      var press = c11(p.press) * (1 - claim) * (1 - tow) * (1 - back) * (1 - adrag) * (1 - 0.5 * comp);
+      var ro = BD.on ? 0 : c01(p.rideOut) * (1 - claim) * (1 - tow), roF = c01(p.rideFlex), roW = ro * c01(p.rideWob), press = c11(p.press) * (1 - claim) * (1 - tow) * (1 - back * (1 - ro)) * (1 - adrag * (1 - ro)) * (1 - 0.5 * comp * (1 - ro));
       var ap = Math.abs(press), nose = press > 0;
       // (round 16) pose.butterW (rad/s, the yaw rate) when the sim sends it, else pose.butter; pose.butterFlex (0..1) deepens the bend of the loaded end
       var bwIn = typeof p.butterW === 'number' && p.butterW === p.butterW ? clamp(p.butterW / BUTTER_W1, -1, 1) : c11(p.butter);
@@ -10199,6 +10296,15 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
         // tail: hips up and back over the tails, legs long in front (a wheelie, not a seat)
         hy = mix(hy, (nose ? BUTTER_HIP_N[0] : BUTTER_HIP_T[0]) - 0.07 * crB, ap); hz = mix(hz, nose ? BUTTER_HIP_N[1] : BUTTER_HIP_T[1], ap); hy -= HOP_SINK * hopSnk;   // (round 16) nose: shins driven into the tongues, knees soft, hips over the shovels; tail: a low seat over the tails, knees deep (0.975 / -0.41 and 0.91 / 0.53 before: two stiff planks)
       }
+      if (ro > 0) {
+        // (round 24) the ride-out: the ankle sits where the pitched ski puts it, and the leg is built up from there
+        var roP = Math.abs(press) * OUT_PITCH * DEG, roS = (nose ? roP : -roP) + mix(nose ? OUT_SHIN[0] : OUT_SHIN_T[0], nose ? OUT_SHIN[1] : OUT_SHIN_T[1], roF) * DEG;
+        var roY = (nose ? OUT_ANK : 1 - OUT_ANK) * Math.sin(roP) + ANKLE_Y * Math.cos(roP), roZ = nose ? OUT_ANK * Math.cos(roP) - ANKLE_Y * Math.sin(roP) - 0.5 - zB : ANKLE_Z * Math.cos(roP) + ANKLE_Y * Math.sin(roP);
+        var roT = nose ? Math.asin(clamp(Math.sin(roS) - mix(OUT_HIP[0], OUT_HIP[1], roF) / THIGH, 0, 0.95)) : mix(OUT_THIGH_T[0], OUT_THIGH_T[1], roF) * DEG;
+        hy = mix(hy, roY + SHIN * Math.cos(roS) + THIGH * Math.cos(roT) - (nose ? 0.05 : 0.06) - HOP_SINK * hopSnk - 0.05 * crB, ro); hz = mix(hz, roZ - SHIN * Math.sin(roS) + THIGH * Math.sin(roT), ro);
+        chP = mix(chP, (nose ? 21 : 12) + 16 * roF, ro); pelP = mix(pelP, (nose ? 8 : 0) + 14 * roF, ro);   // the chest comes down over the knees as they drive, and up as the skis come round
+        hy -= 0.03 * roW * (1 + Math.sin(tm * 23)); chP += 9 * roW * Math.sin(tm * 19);   // held too long: the knees chatter and the chest jerks
+      }
       hz += zB + 0.05 * pw * (1 - ap) + 0.03 * soak;      // deep snow: hips a touch back and centered, tips planing
 
       // inclination (turn lean and hand drags): the legs swing about the feet toward the skier's own right for
@@ -10206,7 +10312,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       // The body topples into the next turn a moment before the skis get there (up and across).
       var leanB = clamp(lean + 0.11 * leanV * (0.35 + 0.65 * pw) + 0.25 * pReb * (tdir - lean) * pw * Math.abs(tdir), -1.12, 1.12);
       var inc = slash * 50 + leanB * (40 - 13 * pw) * (1 - 0.6 * brake) * (1 - asl) + drag * 34 * (1 - (drag * lean > 0 ? 0.55 * alean : 0)) + 4 * sS * skV;
-      inc = clamp(inc, -56, 56) + 3.2 * nW + 1.3 * cr + 2.8 * mS - BUTTER_INC * bsw;   // (round 16) a butter leans into its own turn
+      inc = clamp(inc, -56, 56) + 3.2 * nW + 1.3 * cr + 2.8 * mS - mix(BUTTER_INC, 5, ro) * bsw + roW * (6 * Math.sin(tm * 15) + 3 * Math.sin(tm * 27));   // (round 16) a butter leans into its own turn
       // speed check: the skis pivot across the direction of travel on the side the skier is leaning toward; the side
       // is only re-chosen while the brake is nearly released or the lean is decisive, so it cannot flicker
       if (brake < 0.15 || prevBrake < 0.15 || alean > 0.35) {
@@ -10261,7 +10367,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       // (round 12) hip width plus: about 29 cm between the boot centers cruising, wider with speed and in the turn, wider again and lower
       // checking speed; feet closer in the loose afterbang. pose.stance (m) wins when the sim sends it.
       var spdK = spdIn < 0 ? 0.3 : sstep((spdIn - 5) / 10);
-      var stW = 0.855 + 0.15 * spdK + sw * (0.225 - 0.15 * spdK) + mix(0.16, 0.14, sw) * alean + 0.22 * brake + 0.12 * low + 0.06 * rt - 0.06 * bang + 0.05 * ap + 0.06 * crouch + 0.20 * comp * (0.35 + 0.65 * impact);
+      var stW = 0.855 + 0.15 * spdK + sw * (0.225 - 0.15 * spdK) + mix(0.16, 0.14, sw) * alean + 0.22 * brake + 0.12 * low + 0.06 * rt - 0.06 * bang + 0.05 * ap + 0.16 * ro + 0.06 * crouch + 0.20 * comp * (0.35 + 0.65 * impact);
       stW = mix(stW, Math.max(0.60, (SK.hwMax + 0.012) / STANCE) + 0.3 * (stW - 1.08), pw);
       stW = mix(stW, 0.92, rdy);
       if (typeof p.stance === 'number' && p.stance === p.stance && p.stance > 0) stW = clamp(p.stance, 0.18, 0.46) / (2 * STANCE);
@@ -10276,11 +10382,11 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
         var z0 = -sx * lean * (0.10 - 0.03 * sw) * dirS * (1 - ap) * (1 - 0.7 * pw) + sx * 0.012 * (1 - sk) * (1 - ap) + 0.20 * ext - 0.07 * (skV - ext) + zB;   // the inside ski leads the turn; nobody stands dead square
         z0 += sx * 0.10 * rShuf * rdy;                    // stopped: the skis shuffled back and forth
         z0 += sx * bdir * 0.05 * hk;                      // (round 16) the stop: the uphill ski half a boot ahead
-        z0 += sx * bsw * 0.06; x0 -= sx * 0.035 * ap;      // (round 16) a butter: feet close, the ski on the inside of the turn a little ahead
+        z0 += sx * bsw * 0.06; x0 -= sx * 0.035 * ap * (1 - ro);      // (round 16) a butter: feet close, the ski on the inside of the turn a little ahead
         var ofL = sx === ofS ? aof : 0;                    // (round 16) one foot: this ski is the lifted one
         if (aof > 0) { x0 = mix(x0, sx * (ofL > 0 ? ONEFOOT_OUT : 0.045), aof); z0 -= 0.5 * ONEFOOT_FWD * ofL; }   // (second pass: on a 50-50 the free ski goes out to the side, tip up and turned out, where the camera behind sees it)
         o.skiP[i].set(x0 * cf + z0 * sf, 0, -x0 * sf + z0 * cf);
-        setQ(o.skiQ[i], skiYaw - sx * (12 * skV + 12 * ext) + sx * 13 * wdg + sx * 17 * bWdg - sx * 20 * ofL, 7 * rec + press * BUTTER_PITCH * (0.72 + 0.28 * bfx) * (1 - 0.06 * sx * bsw) - tipUp + 6 * offStep - 1.7 * ONEFOOT_TIP * ofL, edge + sx * 10 * ofL - sx * (3 * skV + 22 * ext) + sx * 5 * onStep - sx * 9 * wdg - sx * 12 * bWdg - (nose ? 1 : -1) * 8 * bsw);   // (round 16: in a butter the inside ski rides a little higher and the leading edges are lifted clear of the smear)   // (the wedge: tips in, inside edges)
+        setQ(o.skiQ[i], skiYaw - sx * (12 * skV + 12 * ext) + sx * 13 * wdg + sx * 17 * bWdg - sx * 20 * ofL, 7 * rec + press * mix(BUTTER_PITCH * (0.72 + 0.28 * bfx), OUT_PITCH, ro) * (1 - 0.06 * sx * bsw) - tipUp + 6 * offStep - 1.7 * ONEFOOT_TIP * ofL, edge + sx * 10 * ofL - sx * (3 * skV + 22 * ext) + sx * 5 * onStep - sx * 9 * wdg - sx * 12 * bWdg - (nose ? 1 : -1) * 8 * bsw);   // (round 16: in a butter the inside ski rides a little higher and the leading edges are lifted clear of the smear)   // (the wedge: tips in, inside edges)
         o.lift[i] = 0.06 * rec + 0.11 * offStep + 1.25 * ONEFOOT_H * ofL;            // powder: tips planing up (the sim sinks the whole skier into the snow)
       }
       o.bend = sstep(ap / 0.12);                          // the pressed end flexes flat onto the snow (see solve)
@@ -10385,6 +10491,10 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
           var ld = sx * bld;
           if (ld < 0) { mix3(h, 0.33, -0.38, 0.16, -ld); mix3(pd, 0.42, -0.32, 0.85, -ld); }
           else if (ld > 0) { mix3(h, 0.18, -0.40, -0.36, ld); mix3(e, 0.7, -0.5, 0.5, ld); mix3(pd, 0.15, -0.30, 0.94, ld); }
+        }
+        if (ro > 0) {                                     // (round 24) the arms of a ride-out work with the legs: down and in front as the knees drive, out wide and floating as the body comes up, the one on the side of the turn reaching round first
+          var rL = sx * bld, rUp = 1 - roF; mix3(h, 0.34 + 0.13 * rUp, -0.40 + 0.15 * rUp, -0.30 + 0.16 * rUp - 0.16 * Math.max(0, rL) + 0.24 * Math.max(0, -rL), ro); h.x -= ro * 0.14 * Math.max(0, rL); h.x += 0.12 * roW; h.y += roW * (0.12 + 0.13 * Math.sin(tm * 17 + (i ? 2.4 : 0)));
+          mix3(e, 0.6, -0.55, 0.55, ro); mix3(pd, 0.34 + 0.1 * rUp, -0.42, 0.84, ro);
         }
         mix3(h, 0.30, -0.17, -0.25, pop); mix3(e, 0.75, -0.4, 0.5, pop); mix3(pd, 0.2, -0.45, 0.87, pop);   // the arms throw up with the pop
         if (awind > 0) {                                  // both arms swung away from the coming spin: one out behind, one across the front
@@ -11255,7 +11365,8 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       var prRateB = poseSnap || !(poseDt > 0) ? 0 : (ap - hopAp) / poseDt; hopAp = ap;   // (second pass) the sink before a hop or a pop, as in poseRide
       var snkB = typeof p.hopSink === 'number' && p.hopSink === p.hopSink ? c01(p.hopSink) : sstep(prRateB / 3.5) * (1 - sstep((ap - 0.45) / 0.4));
       if (poseSnap || !(poseDt > 0)) hopSnk = snkB; else hopSnk += (snkB - hopSnk) * (1 - Math.exp(-poseDt / 0.05));
-      var bPitch = press * (16 + 9 * (typeof p.butterFlex === 'number' && p.butterFlex === p.butterFlex ? c01(p.butterFlex) : ap)) - pw * 4 * dir, bRoll = edge / DEG * 0.97 * (1 - 0.6 * gu);
+      var roB = c01(p.rideOut) * (1 - claim) * (1 - tow), rbF = c01(p.rideFlex);   // (round 24) riding out of a landing: see poseRide
+      var bPitch = press * (16 + 9 * (typeof p.butterFlex === 'number' && p.butterFlex === p.butterFlex ? c01(p.butterFlex) : ap)) * (1 - 0.28 * roB) - pw * 4 * dir, bRoll = edge / DEG * 0.97 * (1 - 0.6 * gu);
       setQ(bdQa, 0, bPitch, bRoll); bdP.set(0, 0, 0);
       boardPut(o, bdP, bdQa);
       o.bend = ap; o.lift[0] = o.lift[1] = 0;
@@ -11263,14 +11374,15 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       // --- the body: hips over the board, inclined into the edge; heelside sits down and back, toeside drives the hips and knees in ---
       var yP = 0.87 - 0.18 * crouch * (1 - 0.6 * drv) - 0.08 * low - 0.29 * comp * (0.6 + 0.4 * impact) + 0.04 * bang + 0.05 * rdy - 0.04 * pw + 0.07 * ap * (1 - crouch) - HOP_SINK * hopSnk - (0.03 + 0.07 * bdLn) * skid;   // (round 16) a butter stands on the loaded leg: that knee soft, the other folded up under the lifted end (it squatted, -0.05)
       yP -= 0.11 * Math.sin(eT) + 0.17 * Math.sin(eH);
+      if (roB > 0) yP = mix(yP, 1.0 - 0.17 * rbF - HOP_SINK * hopSnk - 0.1 * crouch, roB);   // the legs take the landing, come up long as the board swings across, and give as it is set down
       if (lndPk > 0 && lndT < LND_BRIDGE) yP = mix(yP, lndY0, (1 - sstep(lndT / LND_BRIDGE)) * (1 - claim) * (1 - tow));   // (round 15) the landing starts from the legs the rider arrives with
       var fP = 0.44 * Math.sin(eT * 0.85) - 0.42 * Math.sin(eH * 0.85) - 0.015 + 0.02 * crouch + 0.03 * bang;
       var nP = 0.30 * press - 0.07 * pw * dir - 0.08 * back * dir + 0.025 * drift * rdy;
-      var pelPitch = 12 + 22 * crouch + 10 * low + 18 * comp + 0.42 * dT - 0.20 * dH - 10 * bang + 6 * ap;
-      var chPitch = 8 + 28 * crouch + 14 * low + 22 * comp + 0.38 * dT - 0.36 * dH - 9 * bang + 8 * ap - 4 * rdy;
+      var pelPitch = 12 + 22 * crouch + 10 * low + 18 * comp + 0.42 * dT - 0.20 * dH - 10 * bang + 6 * ap; if (roB > 0) pelPitch = mix(pelPitch, 10 + 16 * rbF, roB);
+      var chPitch = 8 + 28 * crouch + 14 * low + 22 * comp + 0.38 * dT - 0.36 * dH - 9 * bang + 8 * ap - 4 * rdy; if (roB > 0) chPitch = mix(chPitch, 9 + 19 * rbF, roB) + 11 * roB * c01(p.rideWob) * Math.sin(tm * 17);
       var openH = (14 + 4 * low) * dir, openC = (28 + 6 * low - 6 * crouch) * dir;
       var wY = -wind * (typeof p.set === 'number' ? 38 : 24), lead = (typeof p.butterLead === 'number' && p.butterLead === p.butterLead ? clamp(0.5 * bsw + c11(p.butterLead) * ap, -1, 1) : bsw) * 26;   // the coil against the coming spin; the shoulders lead a butter
-      var rollP = -12 * press + 4 * pw * dir, rollC = -5 * press + 0.08 * (dT - dH) * 0;
+      var rollP = -12 * press + 4 * pw * dir, rollC = -5 * press + 9 * roB * c01(p.rideWob) * Math.sin(tm * 14) + 0.08 * (dT - dH) * 0;
       if (gu > 0) { yP = mix(yP, 0.26, gu); fP = mix(fP, -0.36, gu); pelPitch = mix(pelPitch, -25, gu); chPitch = mix(chPitch, 20, gu); }
       if (tow > 0) { yP = mix(yP, 0.84, tow); fP = mix(fP, -0.04, tow); pelPitch = mix(pelPitch, 4, tow); chPitch = mix(chPitch, 2, tow); }
       var headOpen = (68 + 8 * low) * dir;
@@ -25135,6 +25247,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     if (f.stomped) e += 0.10;
     e += 0.12 * Math.min(1, num(r.style) / (r.styleParts ? 88 : 70)) * (f.clean ? 1 : 0.5);                    // (v9 records: style 0..100 from named parts, a clean trick sits near 80)
     if (f.clean && f.tweak > 0.6) e += 0.03 * (f.tweak - 0.6) / 0.4;                                        // boned out and still put down clean
+    if (f.clean && r.rideOut) e += r.rideOut >= 1 ? 0.03 : 0.015;                                            // (round 24) ridden out on the tips or the tails: a landing with more in it
     if (r.short === 'deck') e -= 0.15; else if (r.short === 'knuckle') e -= 0.08;
     return clamp(e, 0, 1);
   }
@@ -38373,7 +38486,9 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     // (round 15M) the fields rounds 13 and 14 added to the rig: the speed check, the takeoff drive, the snowboard pivot run, the press out, the double pole
     'check', 'checkDir', 'drive', 'hop', 'pivot', 'pivotDir', 'pivotPh', 'pressOut', 'dpole',
     // (round 16) the one-foot slide, the bonk tap, the mute poke and pull, the butter fields, the sink before a hop
-    'oneFoot', 'bonk', 'bonkPart', 'bonkPitch', 'poke', 'pull', 'butterFlex', 'butterW', 'butterLead', 'butterOff', 'hopSink'];
+    'oneFoot', 'bonk', 'bonkPart', 'bonkPitch', 'poke', 'pull', 'butterFlex', 'butterW', 'butterLead', 'butterOff', 'hopSink',
+    // (round 24) riding out of a landing
+    'rideOut', 'rideFlex', 'rideWob'];
   // Fields the rig reads that are not in KEYS, on purpose: mode, grab and grabSide (in the flags and the grab byte), rag (the crash block), time (the
   // reserved word, round 15M) and tow (the page's own tow ride: a rider on the tow is away and not drawn). test/v8_friends.js fails on any other.
   var NOT_KEYS = ['mode', 'grab', 'grabSide', 'rag', 'time', 'tow', 'bonkP']; // (round 16: bonkP is a point, not a number; a friend's bonk is drawn from bonk, bonkPart and bonkPitch without the exact reach)
@@ -41466,7 +41581,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       var zq = course.open.zoneAt(sim.state.pos[0], h.s), zid = zq ? zq.id : '';
       if (zid !== zoneNow) { zoneNow = zid; if (zq && zq.type !== 'ridge' && zq.type !== 'finish' && zq.type !== 'roll' && callT <= 0 && !heliKeep && !(course.mountain && SET.trail && (zq.type === 'run' || zq.type === 'park' || zq.type === 'glade'))) note(zq.name); /* (round 21: on the Mountain the trail guide says it) */ /* (round 18: on the heli range the Next line names them, no more than that) */ }
     } else if (!run) zoneNow = '';
-    setText('score', num(h.score));
+    setText('score', num(h.score)); setCls('score', 'line', !!sim.state.chain && sim.state.chain.n > 1); // (round 24: the score is warm while a line is alive)
     setText('speed', String(Math.round(h.speed * MPH)));
     nextT -= dt;
     if (nextT <= 0) { // what is coming: looked up a few times a second, not every frame
@@ -41479,8 +41594,9 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     // the two context buttons say what they will do here: the 180 button is a switch-up on a rail; Brake is a pow slash in soft snow.
     // A label has to be right for a moment before it changes, so a hop or a patch of crust does not make it flicker.
     var bbWant = mode === 'rail' ? 'rail' : mode === 'air' && h.air && !h.air.hop && h.air.T > 0.45 ? 'air' : 'snow', brWant = (h.snow === 'powder' || h.snow === 'deep') && mode !== 'air' ? 'slash' : 'brake';
+    var aB = sim.state.air, bbNow = !!aB && mode === 'air' && !!aB.outOK; if (bbNow) bbWant = 'snow'; // (round 24: that close to the snow the button is the ride-out, and says so at once)
     if (bbWant !== hudCache.bbWant) { hudCache.bbWant = bbWant; hudCache.bbT = 0; } else hudCache.bbT = (hudCache.bbT || 0) + dt;
-    if (bbWant !== hudCache.bbOn && (hudCache.bbT > 0.25 || hudCache.bbOn === undefined)) { hudCache.bbOn = bbWant; setText('bbTop', bbWant === 'rail' ? 'Swap' : '180'); setText('bbSub', bbWant === 'rail' ? 'Switch-up' : bbWant === 'air' ? 'Half turn' : 'Butter'); }
+    if (bbWant !== hudCache.bbOn && (hudCache.bbT > 0.25 || bbNow || hudCache.bbOn === undefined)) { hudCache.bbOn = bbWant; setText('bbTop', bbWant === 'rail' ? 'Swap' : '180'); setText('bbSub', bbWant === 'rail' ? 'Switch-up' : bbWant === 'air' ? 'Half turn' : 'Butter'); }
     if (brWant !== hudCache.brWant) { hudCache.brWant = brWant; hudCache.brT = 0; } else hudCache.brT = (hudCache.brT || 0) + dt;
     if (brWant !== hudCache.brOn && (hudCache.brT > 0.9 || hudCache.brOn === undefined)) { hudCache.brOn = brWant; setText('brTop', brWant === 'slash' ? 'Slash' : 'Brake'); }
     // round 16: rail button (begin). On a rail the same button is the rail move: "1 Foot" on skis (a one-foot slide), "Press" on a board. The label comes on
@@ -41650,19 +41766,25 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     for (i = 0; i < ev.length; i++) {
       e = ev[i];
       if (e.type === 'bonk') bonkSound(e); // round 16: bonk sound (the knock at the touch; the event goes on to whatever else reads it)
+      if (e.type === 'edgeTick') { tick(300 - 90 * e.k); buzz(Math.round(8 + 14 * e.k)); continue; } // (round 24: held too long, the edges chatter)
+      if (e.type === 'link') { if (e.n > 1) tick(520 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, e.n - 2)] / 12)); continue; } // (each trick added to a line is a step up the scale)
       if (e.type === 'trick') {
         var r = e.rec;
         if (r.quality === 'crash') continue;
         // the call: its name, what it paid, its style score and the reasons for it (the full list is on the run card)
         var cm = onMtn() && crewO ? crewO.brain.landed(r, st) : null; if (cm) { st.score += cm.bonus; r.matched = cm.by; }   // (round 23: the trick a friend just threw, thrown back at him, pays half again)
         if (r.points > 0 && r.line) { callLine([r.name, '+' + num(r.points), 'clean', 2.1, r.style, reasons(r)]); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
-        else if (r.points > 0) { callout(r.name, '+' + num(r.points + (cm ? cm.bonus : 0)), r.quality === 'sketchy' || r.repeat ? 'sketchy' : 'clean', r.kind === 'butter' ? 1.3 : 2.1, r.style, cm ? (cm.more ? 'One up on ' : 'Matched ') + cm.by + '  ·  ' + reasons(r) : reasons(r)); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
+        else if (r.points > 0) { callout(r.name, '+' + num(r.points + (cm ? cm.bonus : 0)), r.quality === 'sketchy' || r.repeat ? 'sketchy' : 'clean', r.out ? 1.7 : r.kind === 'butter' ? 1.3 : 2.1, r.style, cm ? (cm.more ? 'One up on ' : 'Matched ') + cm.by + '  ·  ' + reasons(r) : reasons(r)); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
+        else if (r.out && r.quality === 'sketchy') callout(r.name, '+0', 'sketchy', 1.4, 0, r.why);
+        else if (r.repeat && r.kind === 'butter') { tick(600); continue; } // (round 24: a butter that pays nothing any more is not called)
         else if (r.repeat) callout(r.name, '+0', 'sketchy', 1.6, r.style, reasons(r)); // (round 17: a repeat is called, so a trick that pays nothing says why; it was silent)
         if (r.kind === 'butter') { tick(600); continue; }
         var hit = clamp(0.25 + r.efh / 2.5, 0.2, 1);
         thump(hit); camKick(1.2 + 3.2 * hit);
         // a landing in deep snow bursts out round the skis (kept under the world's face-shot size, so the rider is not lost in it); on a groomed landing, the ring
-        world.spray(st.pos, [st.vel[0] * 0.25, 2 + hit * 2, st.vel[2] * 0.25], sim.state.sinkD > 0.1 ? Math.min(0.58, hit * 0.5 + 0.25) : hit, sim.state.sinkD > 0.1 ? 'powder' : 'land');
+        // (round 24) ridden out: thrown low to both sides at his own pace, never up behind him, so the move is seen
+        if (st.bt && st.bt.out) { var lh = Math.sqrt(st.vel[0] * st.vel[0] + st.vel[2] * st.vel[2]) || 1, lx = -st.vel[2] / lh, lz = st.vel[0] / lh, ls; for (ls = -1; ls < 2; ls += 2) world.spray([st.pos[0] + ls * lx * 0.9, st.pos[1], st.pos[2] + ls * lz * 0.9], [st.vel[0] * 0.8 + ls * lx * 4.5, st.vel[1] * 0.8 + 0.5, st.vel[2] * 0.8 + ls * lz * 4.5], 0.12 + 0.16 * hit, 'carve'); }
+        else world.spray(st.pos, [st.vel[0] * 0.25, 2 + hit * 2, st.vel[2] * 0.25], sim.state.sinkD > 0.1 ? Math.min(0.58, hit * 0.5 + 0.25) : hit, sim.state.sinkD > 0.1 ? 'powder' : 'land');
         buzz(r.efh > 1.5 ? 40 : 15);
         if (isOpen()) sessT = 9;
         var worth = r.points >= (course.format === 'bigair' ? 1 : 400) && r.kind !== 'rail';
@@ -41742,6 +41864,10 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
           // a carve throws a sheet of snow to the outside of the turn
           var carve = clamp((Math.abs(h.latG) - 0.22) / 0.55, 0, 1), out = h.latG > 0 ? 1 : -1;
           if (carve > 0 && Math.random() < carve * dt * 50) world.spray(st.pos, [tx * v.speed * 0.25 - tz * out * (1.5 + 3 * carve), 0.9 + carve, tz * v.speed * 0.25 + tx * out * (1.5 + 3 * carve)], 0.2 + 0.4 * carve, 'carve');
+          // (round 24) skis smeared across the hill under a butter push a low sheet of snow off the pressed ends, out along the skis and down the hill, under the knees
+          var ac = st.bt ? Math.abs(Math.sin(st.bt.yaw)) * clamp(v.speed / 14, 0, 1) * Math.abs(st.press || 0) : 0;
+          if (ac > 0.25 && Math.random() < ac * dt * 26) { var bh = st.heading + st.bt.yaw, be = st.bt.end, bx = -Math.sin(bh) * be, bz = -Math.cos(bh) * be, bo = 0.55 + 0.35 * Math.random();
+            world.spray([st.pos[0] + bx * bo, st.pos[1], st.pos[2] + bz * bo], [tx * v.speed * 0.72 + bx * (2.5 + 2 * Math.random()), st.vel[1] * 0.85 + 0.25, tz * v.speed * 0.72 + bz * (2.5 + 2 * Math.random())], 0.02 + 0.03 * ac, 'carve'); }
           var fin = st.run === 'done' ? 0.35 : 1; // (the stop after the finish line is a quiet one: the rider is about to be looked at)
           if (st.stop && st.stop.phase === 'stop') {
             // v10: the hockey stop in the corral: the skis are across the hill and a sheet of snow goes up off their edges, thrown on ahead of the
