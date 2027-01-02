@@ -30383,7 +30383,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
   };
 
   var PART_VS = [
-    'attribute vec3 iPos; attribute vec2 iSA; attribute float iR; attribute vec4 iG; varying float vG; uniform float bias; uniform vec3 camR; uniform vec4 rid; varying vec4 vS; varying vec4 vK; varying vec2 vUv; varying float vA; varying float vD; varying float vR;',
+    'attribute vec3 iPos; attribute vec2 iSA; attribute float iR; attribute vec4 iG; varying float vG; uniform float bias; uniform vec3 camR; uniform vec4 rid; varying vec4 vS; varying vec4 vK; varying vec2 vUv; varying float vA; varying float vD; varying float vR; varying vec3 vL;', '#ifdef LAMPS', 'uniform float lampE; float sunSh(vec3 p) { return 1.0; }', '// lamps', '#endif',
     'void main() {',
     '  vec4 mv = modelViewMatrix * vec4(iPos, 1.0); mv.xy += position.xy * iSA.x; vUv = position.xy; vA = abs(iSA.y); vD = -mv.z; vR = iR;',
     '  float bz = min(iSA.x * 1.3, -mv.z * 0.5);',
@@ -30392,16 +30392,17 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     // else's round all of him, and the more the nearer it is to him. vS: this corner and how far off he is; vK: the two ends of his body, as the lens sees them
     '  vS = vec4(0.0); vK = vec4(0.0); if (bias > 0.5 && rid.w > 0.0) { float own = step(0.0, iSA.y); vec4 a = modelViewMatrix * vec4(rid.xyz + vec3(0.0, mix(0.1, 0.42 * rid.w, own), 0.0), 1.0), b = modelViewMatrix * vec4(rid.xyz + vec3(0.0, rid.w, 0.0), 1.0);',
     '    if (a.z < -0.5 && b.z < -0.5) { float front = smoothstep(-2.0, -0.6, mv.z + bz - a.z); vS = vec4(mv.xy / mv.z * b.z, own > 0.5 ? front : 2.0 * front, 0.0); vK = vec4(a.xy / a.z * b.z, b.xy); if (own < 0.5) vA *= mix(1.0, 0.25 + 0.75 * smoothstep(1.2, 4.5, distance(iPos, rid.xyz + vec3(0.0, 0.9, 0.0)) - 0.5 * iSA.x), front); } }',
+    '  vL = vec3(0.0);', '#ifdef LAMPS', '  lampLight(iPos, vec3(0.0, 1.0, 0.0), 0.0); vL = lmAll * lampE; if (lampE > 0.0) vA *= mix(0.55, 1.0, smoothstep(0.0, 0.45, vL.g));', '#endif',   // (after dark, the Mountain: every puff takes the light of the place it is in, not of his)
     '  gl_Position = projectionMatrix * mv; vec4 nr = projectionMatrix * vec4(mv.xy, mv.z + bz * bias, 1.0); gl_Position.z = nr.z / nr.w * gl_Position.w;',   // (the Mountain, bias 1: a puff is a ball, not a card: its front counts, so the snow behind and under it does not cut it off along a line)
     '}'].join('\n');
   var PART_FS = [
-    'uniform vec3 litCol; uniform vec3 shadeCol; uniform vec3 fogCol; uniform float fogK; uniform sampler2D tF; uniform float torn; uniform float den; varying vec4 vS; varying vec4 vK; varying vec2 vUv; varying float vA; varying float vD; varying float vR; varying float vG;',
+    'uniform vec3 litCol; uniform vec3 shadeCol; uniform vec3 fogCol; uniform float fogK; uniform sampler2D tF; uniform float torn; uniform float den; varying vec4 vS; varying vec4 vK; varying vec2 vUv; varying float vA; varying float vD; varying float vR; varying float vG; varying vec3 vL;',
     'void main() {',
     '  float r2 = dot(vUv, vUv); if (r2 > 1.0) discard;',
     '  float a = vA * (1.0 - r2) * (1.0 - r2) * smoothstep(1.5, 7.0, vD) * smoothstep(0.02, 0.75, vG);',   // (thinned close to the eye: the camera never sits in a white-out)
     '  float lt = 0.55 + 0.45 * vUv.y; if (torn > 0.5) { float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * vUv; vec4 n = texture2D(tF, q * 0.085 + vec2(vR * 7.3, vR * 3.1)), n2 = texture2D(tF, q * 0.31 + vec2(vR * 2.7, vR * 9.1)); float e = 0.62 * n.r + 0.38 * n2.r; a *= 2.0 * smoothstep(0.36, 0.72, e + 0.20 * (1.0 - r2)); a = min(a, 0.92) * den; lt = clamp(lt * 0.95 + (n.g - 0.5) * 1.3, 0.0, 1.0); }',   // (the Mountain: a cloud of snow is torn and lumpy, not a disc)
     '  if (vS.z > 0.0) { vec2 ab = vK.zw - vK.xy, ap = vS.xy - vK.xy; float d = length(ap - ab * clamp(dot(ap, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0)); a *= vS.z > 1.0 ? mix(1.0, 0.04 + 0.96 * smoothstep(0.45, 1.7, d), vS.z * 0.5) : mix(1.0, 0.05 + 0.95 * smoothstep(0.36, 1.05, d), vS.z); }',
-    '  vec3 c = mix(shadeCol, litCol, lt);',
+    '  vec3 c = mix(shadeCol, litCol, lt) + vL * (0.86 + 0.14 * lt); c = min(c, max(vec3(0.90, 0.91, 0.93), litCol));',
     '  c = mix(c, fogCol, 1.0 - exp(-vD * fogK));',
     '  gl_FragColor = vec4(c, a);',
     '  #include <encodings_fragment>',
@@ -30657,8 +30658,8 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     var pG = new Float32Array(NP * 4), aG = new THREE.InstancedBufferAttribute(pG, 4), gP = [0, 1, 0, -1e6], lampK = 1; aG.usage = THREE.DynamicDrawUsage; pg.setAttribute('iG', aG);
     var aPos = new THREE.InstancedBufferAttribute(pPos, 3), aSA = new THREE.InstancedBufferAttribute(pSA, 2); aPos.usage = aSA.usage = THREE.DynamicDrawUsage; pg.setAttribute('iPos', aPos); pg.setAttribute('iSA', aSA);
     var aR = new THREE.InstancedBufferAttribute(new Float32Array(NP), 1); for (var iR = 0; iR < NP; iR++) aR.setX(iR, rnd()); pg.setAttribute('iR', aR);
-    var pU = { rid: { value: new THREE.Vector4(0, 0, 0, 0) }, tF: U.tF, torn: { value: U.fresh ? 1 : 0 }, den: { value: 1 }, bias: { value: U.fresh ? 1 : 0 }, camR: U.camR, litCol: { value: new THREE.Vector3(1, 1, 1) }, shadeCol: { value: new THREE.Vector3(0.6, 0.7, 0.9) }, fogCol: U.fogCol, fogK: U.fogK };
-    var pMesh = new THREE.Mesh(pg, new THREE.ShaderMaterial({ vertexShader: PART_VS, fragmentShader: PART_FS, uniforms: pU, transparent: true, depthWrite: false })); pMesh.frustumCulled = false; pMesh.renderOrder = 6; rangeG.add(pMesh);
+    var pU = { rid: { value: new THREE.Vector4(0, 0, 0, 0) }, tF: U.tF, torn: { value: U.fresh ? 1 : 0 }, den: { value: 1 }, bias: { value: U.fresh ? 1 : 0 }, camR: U.camR, litCol: { value: new THREE.Vector3(1, 1, 1) }, shadeCol: { value: new THREE.Vector3(0.6, 0.7, 0.9) }, fogCol: U.fogCol, fogK: U.fogK }; if (U.lmT) { pU.lampE = { value: 0 }; ['lmT', 'lmB', 'lmR', 'lmS', 'lmK', 'hdP', 'hdD'].forEach(function (k) { pU[k] = U[k]; }); }
+    var pMesh = new THREE.Mesh(pg, new THREE.ShaderMaterial({ vertexShader: PART_VS.replace('// lamps', PARK.LAMP_GLSL || ''), fragmentShader: PART_FS, uniforms: pU, defines: U.lmT && PARK.LAMP_GLSL ? { LAMPS: 1 } : {}, transparent: true, depthWrite: false })); pMesh.frustumCulled = false; pMesh.renderOrder = 6; rangeG.add(pMesh);
     var px = new Float32Array(NP), py = new Float32Array(NP), pz = new Float32Array(NP), vx = new Float32Array(NP), vy = new Float32Array(NP), vz = new Float32Array(NP), age = new Float32Array(NP), life = new Float32Array(NP), s0 = new Float32Array(NP), s1 = new Float32Array(NP), al = new Float32Array(NP), grav = new Float32Array(NP), drag = new Float32Array(NP), his = new Int8Array(NP), mine = 1, next = 0, alive = 0;
     function emit(X, Y, Z, VX, VY, VZ, lf, sz0, sz1, a, g, dr) {
       var i = next; next = (next + 1) % NP;
@@ -30703,7 +30704,8 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       clock += dt;
       pU.litCol.value.set(Math.min(1, 0.93 * (lit.x * 0.75 + amb.x)), Math.min(1, 0.95 * (lit.y * 0.75 + amb.y)), Math.min(1, 0.98 * (lit.z * 0.75 + amb.z))); pU.shadeCol.value.set(0.9 * (lit.x * 0.2 + amb.x), 0.9 * (lit.y * 0.2 + amb.y), 0.9 * (lit.z * 0.2 + amb.z));
       if (U.fresh) { f = U.skyCol.value; k = 0.34 * lit.y; pU.litCol.value.set(Math.min(1, lit.x * 0.68 + f.x * 0.62), Math.min(1, lit.y * 0.72 + f.y * 0.62), Math.min(1, lit.z * 0.80 + f.z * 0.62)); pU.shadeCol.value.set(0.60 * k + f.x * 0.52, 0.68 * k + f.y * 0.56, 0.92 * k + f.z * 0.60); }
-      pU.den.value = 1 - 0.34 * U.night.value; if (U.fresh && U.night.value > 0.01) { k = U.night.value; f = U.skyCol.value; e = U.expo.value; var ov = view.overK || 0; pU.litCol.value.lerp(sprayC.set((1.00 + 0.10 * ov) * e * (f.x + 0.140 * lampK + 0.6 * lit.x), (1.04 + 0.05 * ov) * e * (f.y + 0.135 * lampK + 0.6 * lit.y), (1.06 + 0.07 * ov) * e * (f.z + 0.125 * lampK + 0.75 * lit.z)), k); sprayC.x *= 0.92; sprayC.y *= 0.93; sprayC.z *= 0.96;   /* (no moon through a storm: the lamps' own white) */ pU.shadeCol.value.lerp(sprayC, k); }   // (after dark the lamps along the runs light it, as they light the snow)
+      pU.den.value = 1 - 0.34 * U.night.value; if (U.fresh && U.night.value > 0.01) { k = U.night.value; f = U.skyCol.value; e = U.expo.value; var ov = view.overK || 0; pU.litCol.value.lerp(sprayC.set((1.00 + 0.10 * ov) * e * (f.x + 0.140 * lampK + 0.6 * lit.x), (1.04 + 0.05 * ov) * e * (f.y + 0.135 * lampK + 0.6 * lit.y), (1.06 + 0.07 * ov) * e * (f.z + 0.125 * lampK + 0.75 * lit.z)), k); sprayC.x *= 0.92; sprayC.y *= 0.93; sprayC.z *= 0.96;   /* (no moon through a storm: the lamps' own white) */ pU.shadeCol.value.lerp(sprayC, k); }
+      if (pU.lampE) pU.lampE.value = view.lampDir || U.lmK.value.x > 0 ? U.expo.value * 0.85 : 0; if (view.lampDir) { f = U.skyCol.value; e = U.expo.value * 1.15; lit = U.sunCol.value; pU.litCol.value.set(e * (f.x + 0.5 * lit.x), e * (f.y + 0.5 * lit.y), e * (f.z + 0.5 * lit.z)); pU.shadeCol.value.copy(pU.litCol.value).multiplyScalar(0.90); }   // (after dark: the sky's share; the lamps' is in the shader)
       if (U.fresh && view.overK > 0.01) { k = view.overK * (1 - 0.8 * U.night.value); f = U.fogCol.value; pU.litCol.value.lerp(sprayC.set(Math.min(1, f.x * 1.10 + 0.05), Math.min(1, f.y * 1.10 + 0.05), Math.min(1, f.z * 1.10 + 0.05)), k); pU.shadeCol.value.lerp(sprayC.set(f.x * 0.90, f.y * 0.91, f.z * 0.94), k); }   // (in a storm the spray is the white of the cloud's own light)
       // sluff heads run down the fall line, gathering speed on the steeps and dying on the apron
       for (sI = sluffs.length - 1; sI >= 0; sI--) {
@@ -31162,6 +31164,102 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* ---- mtn_lights.js ---- */
+/* Night on the Mountain (league round 5). PARK.createNightLights(THREE, C, view, LOW): lamps down the green and blue runs and round the parks; the black runs, the roads and the woods are left to
+   the moon and to the lamp on his helmet.
+     The lamps are worked out per pixel, not painted: a small map (one cell = 24 m, the three nearest lamps of each) tells a pixel which of them reach it, so pools have an edge, corduroy and trenches show
+     their relief from the side the lamp is on, and crystals glint toward it (GLSL lampLight, in every shader that has MTNGFX.shadowFn). The real shadow map, the moon's until now, is the strongest
+     lamp's: his shadow swings round him as he skis from pool to pool, and fades as the next lamp takes over. At dusk they strike one after another from the summit down.
+     The helmet lamp comes up where the lamps end: a beam that goes where he is going, over the relief of the snow ahead. A trick or a line in the dark pays a quarter more (dark()).
+     Low: posts and glows, the snow keeps its plain night light (no lamps per pixel); on a dark run that light goes down and the helmet lamp is there too, but it is no real dark, so nothing extra is paid.
+   The lamps are placed and mapped a little every frame after the start (nothing at launch); finish() does what is left at once.
+   update(dt, focus) each frame; level: how brightly the rider stands in them (1 under one); beam 0..1; dark(): was the last second and a half spent in the dark; lamps, count, tris. */
+(function (root) {
+  'use strict';
+  var PARK = root.PARK = root.PARK || {}, CELL = 24, REACH = 34, HIGH = 11.5, LMAX = 0.46, KEEP = 3, WIDE = 84, NEAR = 22;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function smooth(a, b, v) { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
+  function pool(h2, park) { return Math.exp(-h2 / (park ? 190 : WIDE)); }   // (how the light falls off across the snow, h2 = the square of the way from the middle of the pool)
+  function warm(x) { return x <= 0 ? 0 : 0.10 * Math.min(1, x / 0.05) + 0.90 * smooth(0, 1, x); }   // (a lamp strikes dim and takes some seconds to come up, as they do)
+  PARK.LAMP_GLSL = [
+    'uniform highp sampler2D lmT; uniform sampler2D lmB; uniform vec4 lmR; uniform vec4 lmS; uniform vec3 lmK; uniform vec4 hdP; uniform vec3 hdD; vec3 lmDir = vec3(0.0); vec3 lmAll = vec3(0.0);',   // lmR: x0, z0, cells across, cells down; lmS: the lamp the shadow map belongs to, its strength; lmK: light, how many are on, how far the shadow of the sun or the moon is gone (the map is the lamps' then); hdP, hdD: the helmet lamp, its strength, its way
+    'float lmOn(float x) { return 0.10 * clamp(x / 0.05, 0.0, 1.0) + 0.90 * smoothstep(0.0, 1.0, x); }',
+    'vec3 lampLight(vec3 p, vec3 N, float wrap) {',
+    '  lmDir = vec3(0.0); lmAll = vec3(0.0); if (lmK.x < 0.001) return vec3(0.0); vec3 e = vec3(0.0); vec2 c = floor((p.xz - lmR.xy) / 24.0); float fw = smoothstep(240.0, 620.0, distance(p, camR));',
+    '  if (c.x >= 0.0 && c.y >= 0.0 && c.x < lmR.z && c.y < lmR.w && fw > 0.0) { vec4 g = texture2D(lmB, (p.xz - lmR.xy) / (24.0 * lmR.zw)); e = g.rgb * fw * 1.35 * lmOn(lmK.y - g.a) * (0.45 + 0.55 * max(N.y, 0.0)); lmAll = e; lmDir = vec3(0.0, fw * g.g, 0.0); }',   // (far off the pools run together: what the eye makes of them, and no grid of dots)
+    '  if (fw < 1.0 && c.x >= 0.0 && c.y >= 0.0 && c.x < lmR.z && c.y < lmR.w) for (int i = 0; i < 3; i++) { vec4 q = texture2D(lmT, vec2((c.x + 0.5) / lmR.z, (c.y + 0.5 + float(i) * lmR.w) / (3.0 * lmR.w))); if (q.w < 0.5) break;',
+    '    vec3 d = q.xyz - p; float h2 = dot(d.xz, d.xz), pk = step(2.0, q.w); if (h2 > mix(484.0, 1156.0, pk)) continue; d /= max(length(d), 0.1); float a = (1.0 - fw) * lmOn(lmK.y - fract(q.w)) * exp(-h2 / mix(' + WIDE + '.0, 190.0, pk)) * (1.0 - smoothstep(700.0, 1156.0, h2)) * (1.0 + 0.15 * pk);',
+    '    if (a < 0.004) continue; if (a > 0.02 && lmS.w > 0.0 && abs(q.x - lmS.x) + abs(q.z - lmS.z) < 1.0) a *= mix(1.0, sunSh(p), lmS.w);',
+    '    vec3 lc = mix(mix(vec3(0.94, 0.98, 1.04), vec3(1.24, 1.11, 0.88), min(1.0, a * 1.7)), vec3(0.86, 0.95, 1.0), pk); lmAll += a * lc; a *= sqrt(max((dot(N, d) + wrap) / (1.0 + wrap), 0.0)); e += a * lc; lmDir += d * a; }',
+    // the helmet lamp: a bright middle and a wide soft spill round it, no edge anywhere; and what the snow in front of him throws back round his feet and behind him
+    '  if (hdP.w > 0.01) { vec3 d = hdP.xyz - p; float r2 = dot(d, d); if (r2 < 4900.0) { d /= sqrt(max(r2, 0.01)); float cs = -dot(d, hdD) - 1.0;',
+    '    float a = hdP.w * (1.0 - smoothstep(1200.0, 4900.0, r2)) * (1.9 * (1.0 * exp(cs * 12.0) + 0.24 * exp(cs * 2.4)) * r2 / (r2 + 9.0) * (0.10 + 0.90 * sqrt(max(dot(N, d), 0.0))) / (1.0 + r2 / 420.0) + 0.13 * exp(-r2 / 130.0)); e += a * vec3(0.90, 0.96, 1.0); lmAll += a * vec3(0.90, 0.96, 1.0); lmDir += d * a; } }',
+    '  lmAll *= lmK.x; return e * lmK.x; }'].join('\n');
+
+  PARK.createNightLights = function (THREE, C, view, LOW) {
+    var OZ = C.view.oz, MT = C.mountain, U = view.uniforms, L = [], seen = {}, feats = null, jobs = [], T = null, best = null, lit = null, fresh = true, prevOn = 0, quiet = 0, glow = null, tex = null, texB = null, built = false, nx = 1, nz = 1, x0 = 0, z0 = 0, sMax = 1, n = 0;
+    function cell(x, s) { return Math.floor(x / 40) + ',' + Math.floor(s / 40); }
+    function around(H, x, s, f) { var a = Math.floor(x / 40), b = Math.floor(s / 40), p, q, o, i; for (p = -1; p <= 1; p++) for (q = -1; q <= 1; q++) { o = H[(a + p) + ',' + (b + q)]; if (o) for (i = 0; i < o.length; i++) if (f(o[i])) return true; } return false; }
+    function near(x, s, d) { return around(seen, x, s, function (o) { return (o[0] - x) * (o[0] - x) + (o[1] - s) * (o[1] - s) < d * d; }); }
+    function inPark(x, s, m) { return MT.parks.some(function (p) { return s > p.s0 - 6 && s < p.s1 + 6 && Math.abs(x - p.x) < p.edge + m; }); }
+    // what a post must stand clear of: everything he takes off from (and where it lets him down), the jibs, the lifts
+    function gather() { feats = {}; function put(x, s, o) { var k = cell(x, s); (feats[k] = feats[k] || []).push(o); }
+      C.view.features.forEach(function (f) { var r = f.fr; if (r && f.hw) put(r.x, r.s, { x: r.x, s: r.s, dx: r.dx, ds: r.ds, w: f.hw + 1.6, a: -7, b: f.type === 'sidehit' ? 16 : f.type === 'roll' || f.type === 'moguls' ? 8 : 22 }); });
+      (C.runRails || []).forEach(function (r) { var i, P = r.pts, l, a, b; for (i = 0; i < P.length; i += 2) { a = P[i]; b = P[Math.min(P.length - 1, i + 1)]; if (a === b) a = P[i - 1]; l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; put(P[i][0], -P[i][2], { x: P[i][0], s: -P[i][2], dx: (b[0] - a[0]) / l, ds: -(b[2] - a[2]) / l, w: 3, a: -10, b: 12 }); } });
+      MT.runs.forEach(function (r) { if (r.wild || r.open) r.P.forEach(function (v, i) { if (!(i % 2)) put(v[0], v[1], { x: v[0], s: v[1], dx: 0, ds: 1, w: r.w * 0.8, a: -r.w * 0.8, b: r.w * 0.8 }); }); });
+      MT.lifts.forEach(function (q) { (q.towers || []).forEach(function (t, i) { var u = q.towers[i + 1]; if (!u) return; var l = Math.hypot(u.x - t.x, u.s - t.s), d; for (d = 0; d < l; d += 30) put(t.x + (u.x - t.x) * d / l, t.s + (u.s - t.s) * d / l, { x: t.x + (u.x - t.x) * d / l, s: t.s + (u.s - t.s) * d / l, dx: (u.x - t.x) / l, ds: (u.s - t.s) / l, w: 5, a: -2, b: 32 }); }); }); }
+    function blocked(x, s) { return around(feats, x, s, function (o) { var X = x - o.x, S = s - o.s, al = X * o.dx + S * o.ds; return al > o.a && al < o.b && Math.abs(X * o.ds - S * o.dx) < o.w; }); }
+    function add(x, s, ix, is, reach, cool) { var k = cell(x, s); (seen[k] = seen[k] || []).push([x, s]); var y = C.H(x, -s), gy = C.H(x + ix * reach, -(s + is * reach)); L.push({ x: x, y: y, z: OZ - s, s: s, yaw: Math.atan2(-ix, is), cool: cool, px: x + ix * reach, py: (y + gy) / 2 + HIGH, pz: OZ - (s + is * reach) }); }   // (px, py, pz: where its light comes from, hung out over the run, as the heads are turned)
+    function park(p) { var s, sd = 1, k; for (s = p.s0 + 6; s < p.s1; s += 26) { sd = -sd; for (k = 0; k < 3; k++) if (!blocked(p.x + sd * (p.edge + 2.5), s + k * 5)) { add(p.x + sd * (p.edge + 2.5), s + k * 5, -sd, 0, p.edge * (p.edge > 28 ? 0.75 : 0.6), 1); break; } } }
+    function run(r) { var P = r.P, sd = 1, acc = 20, q, k, dx, ds, l, x, s, w = r.w; if (r.wild || r.road || r.grade === 'black' || r.grade === 'double') return;
+      for (q = 1; q < P.length; q++) { dx = P[q][0] - P[q - 1][0]; ds = P[q][1] - P[q - 1][1]; l = Math.hypot(dx, ds); acc += l; if (acc < 44) continue; dx /= l; ds /= l;
+        for (k = 0; k < 2; k++) { x = P[q][0] + ds * sd * (w + 2); s = P[q][1] - dx * sd * (w + 2); if (inPark(x, s, 8) || near(x, s, 36) || C.groomAt(x, s) > 0.5 || blocked(x, s)) { sd = -sd; continue; } add(x, s, -ds * sd, dx * sd, w * 0.80, 0); acc = 0; break; } sd = -sd; } }
+    function bounds() { n = L.length; var a = 1e9, b = -1e9, c = 1e9, d = -1e9; L.forEach(function (q) { a = Math.min(a, q.px); b = Math.max(b, q.px); c = Math.min(c, q.pz); d = Math.max(d, q.pz); sMax = Math.max(sMax, q.s); }); x0 = a - REACH - 2; z0 = c - REACH - 2; nx = Math.ceil((b + REACH + 2 - x0) / CELL); nz = Math.ceil((d + REACH + 2 - z0) / CELL); T = new Float32Array(nx * nz * 4 * KEEP); best = new Float32Array(nx * nz * KEEP).fill(1e9); lit = new Uint8Array(nx * nz * 4); glow = LOW ? null : new Uint8Array(nx * nz * 16); O.count = n; }
+    function map(i0, i1) { for (var i = i0; i < Math.min(n, i1); i++) { var q = L[i]; q.w = (q.cool ? 2 : 1) + 0.02 + 0.93 * clamp(q.s / sMax, 0, 1); var a0 = Math.floor((q.px - x0 - REACH) / CELL), a1 = Math.floor((q.px - x0 + REACH) / CELL), b0 = Math.floor((q.pz - z0 - REACH) / CELL), b1 = Math.floor((q.pz - z0 + REACH) / CELL), a, b, o, d, g, h, N = nx * nz, H = CELL / 2, a2 = Math.floor((q.px - x0) / H), b2 = Math.floor((q.pz - z0) / H);
+      for (b = Math.max(0, b2 - 4); b <= b2 + 4 && b < nz * 2; b++) for (a = Math.max(0, a2 - 4); a <= a2 + 4 && a < nx * 2; a++) if (Math.hypot(x0 + (a + 0.5) * H - q.px, z0 + (b + 0.5) * H - q.pz) < 40) lit[b * nx * 2 + a] = 1;
+      if (glow) for (b = Math.max(0, b2 - 3); b <= b2 + 3 && b < nz * 2; b++) for (a = Math.max(0, a2 - 3); a <= a2 + 3 && a < nx * 2; a++) { h = Math.hypot(x0 + (a + 0.5) * H - q.px, z0 + (b + 0.5) * H - q.pz); g = 255 * (q.cool ? 0.54 : 0.21) * Math.exp(-h * h / 400) * (1 - smooth(28, 40, h)); if (g < 1) continue; o = (b * nx * 2 + a) * 4; glow[o] = Math.min(255, glow[o] + g * (q.cool ? 0.86 : 1.10)); glow[o + 1] = Math.min(255, glow[o + 1] + g); glow[o + 2] = Math.min(255, glow[o + 2] + g * (q.cool ? 1 : 0.86)); glow[o + 3] = 255 * (q.w % 1); }
+      for (b = Math.max(0, b0); b <= b1 && b < nz; b++) for (a = Math.max(0, a0); a <= a1 && a < nx; a++) { o = b * nx + a; d = Math.hypot(x0 + (a + 0.5) * CELL - q.px, z0 + (b + 0.5) * CELL - q.pz); if (d > (q.cool ? REACH : NEAR) + CELL * 0.72) continue;
+        for (g = 0; g < KEEP; g++) if (d < best[g * N + o]) { for (h = KEEP - 1; h > g; h--) { best[h * N + o] = best[(h - 1) * N + o]; T.copyWithin((h * N + o) * 4, ((h - 1) * N + o) * 4, ((h - 1) * N + o) * 4 + 4); } best[g * N + o] = d; o = (g * N + o) * 4; T[o] = q.px; T[o + 1] = q.py; T[o + 2] = q.pz; T[o + 3] = q.w; break; } } } }
+    var mast, halo, geo, mat, hg, hu, CAP = LOW ? 14 : 24, tri = 0, bs = new THREE.Vector2(), crewAt = 0;
+    function draw() { // the map for the shaders; the posts; the glow of every lamp on the hill, and of the lamps on his friends' helmets (the last two points)
+      best = null; if (!LOW) { tex = new THREE.DataTexture(T, nx, nz * KEEP, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true; U.lmT.value = tex; texB = new THREE.DataTexture(glow, nx * 2, nz * 2, THREE.RGBAFormat); texB.minFilter = texB.magFilter = THREE.LinearFilter; texB.generateMipmaps = false; texB.needsUpdate = true; U.lmB.value = texB; U.lmR.value.set(x0, z0, nx, nz); } else U.lmR.value.set(0, 0, 0, 0);
+      var S = PARK.MTNGFX.Solid(THREE), ST = [0.34, 0.36, 0.39]; S.add(new THREE.CylinderGeometry(0.09, 0.15, HIGH + 1, 3, 1, true), 0, HIGH / 2 - 0.5, 0, 0, 0, 0, ST, [0.5, 0.5, 0]);
+      S.add(new THREE.CylinderGeometry(0.06, 0.06, 2.1, 3, 1, true), 0, HIGH, -0.2, 0, 0, Math.PI / 2, ST, [0.5, 0.5, 0]); [-0.72, 0.72].forEach(function (x) { S.add(new THREE.BoxGeometry(0.78, 0.46, 0.20), x, HIGH + 0.12, -0.42, 0.75, 0, 0, [1, 0.95, 0.84], [0.3, 0, 1]); });
+      geo = S.build(); tri = (geo.index ? geo.index.count : geo.attributes.position.count) / 3; mat = PARK.MTNGFX.solidMaterial(THREE, view, { side: THREE.DoubleSide }); mast = new THREE.InstancedMesh(geo, mat, CAP); mast.frustumCulled = false; mast.matrixAutoUpdate = false; mast.castShadow = false; mast.count = 0; view.rangeG.add(mast);
+      var hp = new Float32Array((n + 2) * 3), hw = new Float32Array(n + 2); L.forEach(function (q, i) { hp[i * 3] = q.x - Math.sin(q.yaw) * 0.5; hp[i * 3 + 1] = q.y + HIGH + 0.1; hp[i * 3 + 2] = q.z - Math.cos(q.yaw) * 0.5; hw[i] = q.w; }); hw[n] = hw[n + 1] = 3;
+      hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(hp, 3)); hg.attributes.position.usage = THREE.DynamicDrawUsage; hg.setAttribute('w', new THREE.BufferAttribute(hw, 1)); hu = { lmK: { value: new THREE.Vector2() }, px: { value: 800 }, haze: { value: 0 } };
+      halo = new THREE.Points(hg, new THREE.ShaderMaterial({ uniforms: hu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: 'attribute float w; uniform vec2 lmK; uniform float px; uniform float haze; varying vec3 vC; varying float vS; void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; float hat = step(2.99, w), d = max(-v.z, 0.1), s = px * mix(7.0 + 6.0 * haze, 1.0, hat) / d; vS = clamp(s / 9.0, 0.0, 1.0); gl_PointSize = clamp(s, 4.0, 220.0); float on = mix(smoothstep(0.0, 0.05, lmK.y - fract(w)), 1.0, hat); if (on < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vC = (w > 2.0 ? vec3(0.80, 0.93, 1.0) : vec3(1.0, 0.82, 0.52)) * on * smoothstep(0.0, 0.25, lmK.x) * mix(0.30, 1.0, smoothstep(2.0, 9.0, s)) * (1.0 - smoothstep(1500.0, 3800.0, d)) * smoothstep(3.0, 16.0, d + 12.0 * hat) * mix(1.0, exp(-d / 300.0), haze); }',
+        fragmentShader: 'varying vec3 vC; varying float vS; uniform float haze; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; float g = 1.0 - r, a = mix(g * g * 0.9, g * g * g * (0.34 + 0.25 * haze) + 0.9 * exp(-r * r * 90.0), vS); gl_FragColor = vec4(vC * a, 1.0); }' })); halo.frustumCulled = false; halo.matrixAutoUpdate = false; halo.renderOrder = 6; halo.visible = false; halo.onBeforeRender = function (r, s, cam) { r.getDrawingBufferSize(bs); hu.px.value = bs.y * 0.5 * cam.projectionMatrix.elements[5]; }; view.rangeG.add(halo); built = true;
+    }
+    jobs.push(gather); MT.parks.forEach(function (p) { jobs.push(function () { park(p); }); }); MT.runs.forEach(function (r) { jobs.push(function () { run(r); }); }); jobs.push(function () { bounds(); for (var i = 0; i < n; i += 90) (function (i) { jobs.push(function () { map(i, i + 90); }); })(i); jobs.push(draw); });
+    var on = 0, mx = 1e9, mz = 1e9, D = { dir: [0, 1, 0], level: 0 }, M = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), lt = new THREE.Vector3(), hd = new THREE.Vector3(0, -0.15, -1), px = 0, py = 0, pz = 0, litT = 9, wasX = 0, wasZ = -1;
+    var O = { level: 0, struck: 0, beam: 0, count: 0, lamps: L, tris: 0, light: lt, fill: 0, get ready() { return built; }, get map() { return { T: T, nx: nx, nz: nz, x0: x0, z0: z0 }; }, finish: function () { while (jobs.length) jobs.shift()(); }, dark: function () { return !LOW && built && U.night.value > 0.5 && O.beam > 0.9 && litT > 1.5; } };
+    function masts(x, z) { if (Math.abs(x - mx) + Math.abs(z - mz) < 12) return; mx = x; mz = z; var c = 0, r, a, d; for (r = 70; c < CAP && r < 420; r += 70) for (a = 0; a < n && c < CAP; a++) { d = Math.abs(L[a].x - x) + Math.abs(L[a].z - z); if (d < r && d >= r - 70) { q4.setFromAxisAngle(up, L[a].yaw); v3.set(L[a].x, L[a].y, L[a].z); M.compose(v3, q4, one); mast.setMatrixAt(c++, M); } } mast.count = c; mast.instanceMatrix.needsUpdate = true; O.tris = c * tri; }
+    O.update = function (dt, focus, mates) {
+      var nt = U.night.value; O.struck = 0; if (!built) { if (nt > 0.15) O.finish(); else { jobs.shift()(); return; } }   // (a start at night: all of it at once, behind the start, so the first frame has its lamps)
+      var t = nt > 0.2 ? 2.05 : 0, K = smooth(0.15, 0.7, nt), sun = smooth(0.01, 0.15, nt), x, y, z, c, r, o, g, a, dx, dz, h2, b1 = 0, b2 = 0, sum = 0, bi = -1, l, i;
+      on = nt <= 0.02 ? 0 : t > on ? (fresh && nt > 0.60 ? t : Math.min(t, on + dt / (nt > 0.95 ? 4 : 9))) : Math.max(t, on - dt / 4); hu.lmK.value.set(K, on); halo.visible = K > 0 && on > 0; if (!focus) return; x = focus[0]; y = focus[1] + 0.9; z = focus[2] + OZ; masts(x, z); hu.haze.value = clamp((view.overK || 0) * 1.2, 0, 1);
+      if (!K) { view.lampDir = null; U.lmK.value.set(0, 0, sun); U.lmS.value.w = 0; U.hdP.value.w = 0; O.level = O.beam = 0; litT = 0; px = x; py = y; pz = z; return; }
+      c = Math.floor((x - x0) / CELL); r = Math.floor((z - z0) / CELL); lt.set(0, 0, 0); var inLit = c >= 0 && r >= 0 && c < nx && r < nz && lit[Math.floor((z - z0) / CELL * 2) * nx * 2 + Math.floor((x - x0) / CELL * 2)] === 1;   // (on a lit run, between two lamps too: no helmet lamp there, and no pay)
+      if (c >= 0 && r >= 0 && c < nx && r < nz) for (g = 0; g < KEEP; g++) { o = ((g * nz + r) * nx + c) * 4; if (T[o + 3] < 0.5) break; if (on < T[o + 3] % 1) continue; dx = T[o] - x; dz = T[o + 2] - z; h2 = dx * dx + dz * dz; a = warm(on - T[o + 3] % 1) * pool(h2, T[o + 3] > 2) * (1 - smooth(700, 1156, h2)); sum += a; lt.x += a * T[o]; lt.y += a * T[o + 1]; lt.z += a * T[o + 2]; if (a > b1) { b2 = b1; b1 = a; bi = o; } else if (a > b2) b2 = a; }
+      // one lamp close by that has just struck: how near (main.js plays it); never two within a second and a half
+      quiet -= dt; if (on > prevOn && on < 1 && quiet <= 0 && inLit) { r = Math.floor((z - z0) / CELL); c = Math.floor((x - x0) / CELL); for (g = 0; g < KEEP; g++) { o = ((g * nz + r) * nx + c) * 4; a = T[o + 3]; if (a < 0.5) break; a %= 1; if (a > prevOn && a <= on) { h2 = Math.hypot(T[o] - x, T[o + 1] - y, T[o + 2] - z); if (h2 < 55) { O.struck = Math.max(O.struck, 1 - h2 / 60); quiet = 1.5; } } } } prevOn = on;
+      O.level = D.level = sum; litT = inLit ? 0 : litT + dt; if (sum > 1e-4) { lt.multiplyScalar(1 / sum); lt.z -= OZ; }
+      // the helmet lamp: along the way he goes, a little into the turn, up as the lamps fall away
+      dx = x - px; dz = z - pz; l = Math.sqrt(dx * dx + dz * dz); if (l > 6) l = 0; if (l > 0.02) { g = (y - py) / l; dx /= l; dz /= l; a = 1 - Math.exp(-dt * 7); c = clamp((dx * wasZ - dz * wasX) / Math.max(dt, 0.004) * 0.22, -0.35, 0.35); wasX = dx; wasZ = dz; hd.x += (dx + c * dz - hd.x) * a; hd.z += (dz - c * dx - hd.z) * a; hd.y += (clamp(g, -0.9, 0.1) - 0.11 - hd.y) * a; } px = x; py = y; pz = z;
+      O.beam += ((inLit ? 0 : 1) * smooth(0.4, 0.8, nt) - O.beam) * (fresh ? 1 : 1 - Math.exp(-dt * 4)); fresh = false;
+      if (mates) { a = hg.attributes.position; for (i = 0; i < 2; i++) { c = mates[i]; if (c && c.on) a.setXYZ(n + i, c.b.p[0], c.b.p[1] + 1.72, c.b.p[2] + OZ); else a.setXYZ(n + i, 0, -9999, 0); } a.updateRange.offset = n * 3; a.updateRange.count = 6; a.needsUpdate = true; }
+      U.hdP.value.set(x + hd.x * 0.2, y + 0.85, z + hd.z * 0.2, (LOW ? 0.6 : 1.15) * O.beam); U.hdD.value.copy(hd).normalize(); if (LOW) { U.lmK.value.set(O.beam > 0.01 ? LMAX * K : 0, 0, sun); return; }
+      U.lmK.value.set(LMAX * K, on, sun); var f = bi < 0 ? 0 : smooth(0, 0.35, (b1 - b2) / (b1 + 0.02)) * smooth(0.02, 0.10, b1); if (bi >= 0) { U.lmS.value.set(T[bi], T[bi + 1], T[bi + 2], Math.max(0.001, f)); dx = T[bi] - x; l = T[bi + 1] - y; dz = T[bi + 2] - z; a = Math.sqrt(dx * dx + l * l + dz * dz); D.dir[0] = dx / a; D.dir[1] = l / a; D.dir[2] = dz / a; } else U.lmS.value.w = 0.001;
+      view.lampDir = D; var sl = view.lights.sun; sl.intensity += (0.10 + 2.1 * b1 * f * K - sl.intensity) * smooth(0.15, 0.30, nt); if (bi >= 0 && T[bi + 3] > 2) sl.color.setRGB(0.88, 0.95, 1); else sl.color.setRGB(1, 0.90, 0.72);
+      O.fill = 0.30 + 1.9 * Math.max(0, sum - b1 * f) * K; if (sum < 0.2) { a = 1 - sum / 0.2; lt.lerp(v3.set(x + hd.x * 7 - hd.z * 3, y + 1.2, z + hd.z * 7 + hd.x * 3 - OZ), a); O.fill += 1.5 * O.beam * a; }   // (in the dark: what his beam throws back off the snow in front of him, round his edges)
+    };
+    O.dispose = function () { jobs.length = 0; if (!built) return; view.rangeG.remove(mast); view.rangeG.remove(halo); geo.dispose(); mat.dispose(); hg.dispose(); halo.material.dispose(); if (tex) { tex.dispose(); texB.dispose(); } };
+    return O;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* ---- mtn_gfx.js ---- */
 /* How the Mountain is lit and painted (round 22, THREE r128). PARK.MTNGFX: the shaders and the drawn textures shared by the snow (src/heli_view.js), the trees and signs (src/mtn_view.js),
    the lifts (src/lifts.js) and the people (src/mtn_people.js).
@@ -31186,7 +31284,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       '  float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), z = s.z - 0.0009, v = 0.0; vec2 c = vec2(cos(a), sin(a)) / 2048.0;',
       '  v += shTap(s.xy + c * 0.9, z) + shTap(s.xy - c * 1.5, z) + shTap(s.xy + vec2(-c.y, c.x) * 2.1, z) + shTap(s.xy + vec2(c.y, -c.x) * 2.7, z) + shTap(s.xy + (c + vec2(-c.y, c.x)) * 0.5, z) + shTap(s.xy - (c + vec2(-c.y, c.x)) * 1.8, z);',
       '  return mix(v / 6.0, 1.0, smoothstep(0.42, 0.49, m)); }',
-      'float cloudSh(vec3 p) { return cloudSh0(p) * sunSh(p); }'].join('\n');
+      PARK.LAMP_GLSL || '', 'float cloudSh(vec3 p) { return cloudSh0(p) * (lmK.z > 0.99 ? 1.0 : mix(sunSh(p), 1.0, lmK.z)); }'].join('\n');
   };
 
   // ---------------------------------------------------------------- the tracks of a morning's skiing: r how deep, g its slope across the run, b chop
@@ -31254,8 +31352,10 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     // the sheen of the snow toward the sun (GGX, rougher off the run) and the sparkle of single crystals
     '  float al = mix(0.52, 0.42, gm * worn * (1.0 - fk)), nh = max(dot(N, Hv), 0.0), nl = max(dot(N, keyDir), 0.0), nv = max(dot(N, V), 0.05), aa = al * al, dd = nh * nh * (aa - 1.0) + 1.0, D = aa / (3.1416 * dd * dd), F = 0.03 + 0.97 * pow(1.0 - max(dot(V, Hv), 0.0), 5.0);',
     '  c += sunCol * min(D * F * 0.8 * nl / (nl + nv), 0.17) * shade * soft;',
-    LOW ? '' : '  if (vDist < 42.0) { vec4 cr = texture2D(tN, vP.xz * 1.15); vec3 cn = normalize(N + (cr.xyz - 0.5) * 1.7); float sp = pow(max(dot(cn, Hv), 0.0), 260.0) * step(0.45, cr.w); c += sunCol * sp * (2.6 - 1.9 * fk) * smoothstep(0.25, 0.8, sunCol.g) * shade * soft * (1.0 - smoothstep(16.0, 42.0, vDist)) * (1.0 - night); }',
-    '  c += alb * mix(vec3(0.82, 0.90, 1.0), vec3(1.0, 0.93, 0.80), 0.25 + 0.75 * shade) * night * (lamp * (0.15 + 0.035 * sin(vP.z * 0.16)) + (0.03 + 0.13 * gm) * exp(-vDist / 85.0)) * (0.4 + 0.6 * N.y);',   // after dark: floodlit parks, lit runs
+    LOW ? '' : '  if (vDist < 42.0 && night < 0.98) { vec4 cr = texture2D(tN, vP.xz * 1.15); vec3 cn = normalize(N + (cr.xyz - 0.5) * 1.7); float sp = pow(max(dot(cn, Hv), 0.0), 260.0) * step(0.45, cr.w); c += sunCol * sp * (2.6 - 1.9 * fk) * smoothstep(0.25, 0.8, sunCol.g) * shade * soft * (1.0 - smoothstep(16.0, 42.0, vDist)) * (1.0 - night); }',
+    LOW ? '  c += alb * mix(vec3(0.82, 0.90, 1.0), vec3(1.0, 0.93, 0.80), 0.25 + 0.75 * shade) * night * (lamp * (0.15 + 0.035 * sin(vP.z * 0.16)) + (0.03 + 0.13 * gm) * (1.0 - 0.78 * hdP.w) * exp(-vDist / 85.0)) * (0.4 + 0.6 * N.y) + alb * lampLight(vP, N, 0.0);' : '',
+    LOW ? '' : '  vec3 lm = lampLight(vP, N, 0.0); c += alb * lm * mix(1.0, ao, 0.5);',   // (round 23) the lamps along the runs: pools, relief, and the glitter of the crystals round them
+    LOW ? '' : '  if (lm.r > 0.04 && vDist < 36.0) { vec4 cq = texture2D(tN, vP.xz * 1.15); vec3 cm = normalize(N + (cq.xyz - 0.5) * 1.7); c += lm * 3.4 * pow(max(dot(cm, normalize(V + normalize(lmDir))), 0.0), 420.0) * step(0.62, cq.w) * soft * (1.0 - smoothstep(14.0, 36.0, vDist)); }',   // after dark: floodlit parks, lit runs
     '  c = applyFog(tone(c), vP - camR, vDist); gl_FragColor = vec4(c, 1.0);',
     '  #include <encodings_fragment>',
     '}'].join('\n'); };
@@ -31283,7 +31383,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     '  c += dif * mix(snowC, skyCol * 1.05, N.y * 0.5 + 0.5) * ao;',                                       // sky from above, sunlit snow from below
     '  vec3 Fr = F0 + (max(vec3(1.0 - ro), F0) - F0) * pow(1.0 - nv, 5.0); vec3 R = reflect(-V, N); c += Fr * mix(envAt(R, snowC), mix(snowC, skyCol, R.y * 0.5 + 0.5), ro * ro) * ao * (0.55 + 0.45 * shade);',
     '  return c; }'].join('\n');
-  G.uniformsOf = function (view, more) { var U = view.uniforms, o = {}; ['tB', 'tF', 'mapR', 'camR', 'sunCol', 'skyCol', 'expo', 'keyDir', 'fogCol', 'fogSun', 'fogK', 'fogV', 'fogLit', 'cloudP', 'night', 'shT', 'shM', 'shK', 'shC'].forEach(function (k) { o[k] = U[k]; }); for (var k in more || {}) o[k] = more[k]; return o; };
+  G.uniformsOf = function (view, more) { var U = view.uniforms, o = {}; ['tB', 'tF', 'mapR', 'camR', 'sunCol', 'skyCol', 'expo', 'keyDir', 'fogCol', 'fogSun', 'fogK', 'fogV', 'fogLit', 'cloudP', 'night', 'shT', 'shM', 'shK', 'shC', 'lmT', 'lmB', 'lmR', 'lmS', 'lmK', 'hdP', 'hdD'].forEach(function (k) { o[k] = U[k]; }); for (var k in more || {}) o[k] = more[k]; return o; };
   // colors are given as they look (squared to light, as the props' are). mat: x roughness, y metalness, z > 0: a light in it (after dark; 2: always)
   G.solidMaterial = function (THREE, view, o) {
     o = o || {}; var m = new THREE.ShaderMaterial({ side: o.side === undefined ? THREE.FrontSide : o.side, uniforms: G.uniformsOf(view, { off: { value: new THREE.Vector3().fromArray(o.off || [0, 0, 0]) }, su: { value: new THREE.Vector3().fromArray((o.surface || [0.7, 0]).concat([0])) } }),
@@ -31299,7 +31399,9 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
         'void main() { vec4 b = texture2D(tB, (vP.xz - mapR.xy) * mapR.zw); vec3 N = normalize(vN), V = normalize(camR - vP); if (!gl_FrontFacing) N = -N; vec3 alb = vC * vC; if (vM.z > 0.5 && vM.z < 1.5) alb *= mix(0.10, 1.0, night);',
         // (round 23, the jibs) wood: mat.z 0.15 to 0.45 is the way it lies, atan(dx, ds) / 13 + 0.3. Grain and cracks run along it, plates of bark where it is dark, fine lines where it is worn bare; snow on it (white) is left alone
         o.wood ? '  if (vM.z > 0.15 && vM.z < 0.45) { float th = (vM.z - 0.3) * 13.0; vec2 ax = vec2(sin(th), -cos(th)); float al = dot(vP.xz, ax), ar = atan(dot(N.xz, vec2(-ax.y, ax.x)), N.y), bare = smoothstep(0.62, 0.78, vC.r), sn = smoothstep(0.86, 0.93, vC.b); float g1 = wn(vec2(al * 5.0, ar * 6.0)), g2 = wn(vec2(al * 16.0, ar * 19.0)), g3 = wn(vec2(al * 3.0, ar * 46.0)); alb *= mix(mix(mix(0.22, 1.45, smoothstep(0.30, 0.62, g1 * 0.55 + g2 * 0.45)), 0.66 + 0.5 * g3, bare), 1.0, sn); float kd = 1.0 - smoothstep(5.0, 30.0, distance(vP, camR)); N = normalize(N + (1.0 - sn) * kd * 0.35 * (g2 - 0.5) * vec3(-ax.y, 0.0, ax.x)); }' : '',
-        '  vec3 c = tone(pbr(alb, vM.x, vM.y, N, V, b.r * cloudSh(vP + N * 0.04 + keyDir * 0.03), mix(1.0, b.g, 0.7))); if (vM.z > 0.5) c = mix(c, vC * 1.5, vM.z > 1.5 ? 1.0 : smoothstep(0.05, 0.6, night));',
+        o.people || o.wood ? '  float far = smoothstep(' + (o.people ? '13.0, 25.0' : '6.0, 22.0') + ', distance(vP, camR)) * night' + (o.people || !view.low ? '' : ' * 0.95') + ';' : '',
+        o.people ? '  alb = mix(alb, pow(vC, vec3(1.25)) * 0.9, 0.85 * night * (1.0 - far));' : '',   // (by lamplight the colors of a jacket show, the dark ones too: the snow under it throws the light back. Farther off a skier is a dark shape on lit snow, and so is a jib: he must see them coming)
+        '  vec3 ll = lampLight(vP + N * 0.04, N, 0.25) * 1.3 + lmAll * 0.55; vec3 c = tone(pbr(alb, vM.x, vM.y, N, V, b.r * cloudSh(vP + N * 0.04 + keyDir * 0.03), mix(1.0, b.g, 0.7)) + alb * ll' + (o.people ? ') * (1.0 - 0.72 * far); if' : o.wood ? ') * mix(1.0, mix(mix(0.60, 0.16, far), mix(1.0, 0.55, far), smoothstep(0.80, 0.90, vC.b)), ' + (view.low ? '0.95 * ' : '') + 'night); if' : '); if') + ' (vM.z > 0.5) c = mix(c, vC * 1.5, vM.z > 1.5 ? 1.0 : smoothstep(0.05, 0.6, night));',
         '  gl_FragColor = vec4(applyFog(c, vP - camR, distance(vP, camR)), 1.0);', '  #include <encodings_fragment>', '}'].join('\n') });
     return m;
   };
@@ -31750,7 +31852,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       keyDir: { value: new THREE.Vector3(0.5, 0.6, 0.5) }, fogCol: { value: new THREE.Vector3(0.8, 0.86, 0.96) }, fogSun: { value: new THREE.Vector3(1, 0.9, 0.8) }, fogK: { value: 1 / 26000 },
       mapR: { value: new THREE.Vector4(-HALF, -HALF, 1 / SIZE, 1 / SIZE) }, night: { value: 0 }, tF: { value: tF }, skyCol: { value: new THREE.Vector3(0.3, 0.38, 0.6) }, expo: { value: 1.25 },
       fogV: { value: new THREE.Vector4(0, 0, 0, 0) }, fogLit: { value: new THREE.Vector3(0.9, 0.93, 0.97) }, cloudP: { value: new THREE.Vector4(0, 0, 0.8, 0) } };
-    if (GFX) { U.shT = { value: null }; U.shM = { value: new THREE.Matrix4() }; U.shK = { value: 0 }; U.shC = { value: new THREE.Vector4(1e6, 0, 0, 1) }; U.fresh = { value: new THREE.Vector4(0, 0, 0, 0) }; U.up = { value: 0 }; U.pkR = { value: [] }; if ((R.parkBoxes || []).length > NPK) throw new Error('more parks than NPK: one of them would stand in a wall of new snow'); for (var ip = 0; ip < NPK; ip++) { var bp = (R.parkBoxes || [])[ip]; U.pkR.value.push(bp ? new THREE.Vector4(bp[0], bp[1], bp[2], bp[3]) : new THREE.Vector4(1e6, 0, 0, 0)); } U.tK = { value: GFX.trackTexture(THREE) }; allTex.push(U.tK.value); }
+    if (GFX) { U.shT = { value: null }; U.shM = { value: new THREE.Matrix4() }; U.shK = { value: 0 }; U.shC = { value: new THREE.Vector4(1e6, 0, 0, 1) }; U.fresh = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lmT = { value: null }; U.lmB = { value: null }; U.lmR = { value: new THREE.Vector4(0, 0, 1, 1) }; U.lmS = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lmK = { value: new THREE.Vector3(0, 0, 0) }; U.hdP = { value: new THREE.Vector4(0, 0, 0, 0) }; U.hdD = { value: new THREE.Vector3(0, 0, -1) }; U.up = { value: 0 }; U.pkR = { value: [] }; if ((R.parkBoxes || []).length > NPK) throw new Error('more parks than NPK: one of them would stand in a wall of new snow'); for (var ip = 0; ip < NPK; ip++) { var bp = (R.parkBoxes || [])[ip]; U.pkR.value.push(bp ? new THREE.Vector4(bp[0], bp[1], bp[2], bp[3]) : new THREE.Vector4(1e6, 0, 0, 0)); } U.tK = { value: GFX.trackTexture(THREE) }; allTex.push(U.tK.value); }
 
     // ---------------------------------------------------------------- terrain: quadtree of patches, one buffer per level
     var NC = 16, NV = NC + 1, VPC = NV * NV + 4 * NV, IPC = (NC * NC * 2 + 4 * (NC / 2) * 3) * 3, NLEV = 11, CAP = LOW ? 44 : 64, KSPLIT = R.mtn ? (LOW ? 0.8 : 1.0) : LOW ? 1.1 : 1.4;
@@ -31779,7 +31881,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       var mat = new THREE.ShaderMaterial({ vertexShader: R.mtn ? TERRAIN_VS_MTN : TERRAIN_VS, fragmentShader: GFX ? GFX.terrainFS(FOG_FN, CLOUD, SNOW_LIGHT, LOW) : TERRAIN_FS, extensions: { derivatives: true },
         uniforms: { tA: U.tA, tB: U.tB, tN: U.tN, tF: U.tF, camR: U.camR, sunCol: U.sunCol, ambCol: U.ambCol, skyCol: U.skyCol, expo: U.expo, keyDir: U.keyDir, fogCol: U.fogCol, fogSun: U.fogSun, fogK: U.fogK, fogV: U.fogV, fogLit: U.fogLit, cloudP: U.cloudP, mapR: U.mapR, night: U.night, lamp: { value: 0 },
           morphR: { value: new THREE.Vector2(size * KSPLIT * 1.45, size * KSPLIT * 1.85) } } });
-      if (GFX) ['shT', 'shM', 'shK', 'shC', 'tK', 'fresh', 'up', 'pkR'].forEach(function (k9) { mat.uniforms[k9] = U[k9]; });
+      if (GFX) ['shT', 'shM', 'shK', 'shC', 'tK', 'fresh', 'up', 'pkR', 'lmT', 'lmB', 'lmR', 'lmS', 'lmK', 'hdP', 'hdD'].forEach(function (k9) { mat.uniforms[k9] = U[k9]; });
       if (L === 0) mat.uniforms.morphR.value.set(1e8, 2e8);
       var mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; rangeG.add(mesh); raised.push(mesh);
       var lvl = { L: L, size: size, cell: size / NC, geo: geo, mesh: mesh, pos: pos, nrm: nrm, mor: mor, msk: msk, aP: aP, aN: aN, aM: aM, aK: aK, lat: lat, aL: aL, count: 0, owner: [], d0: 1e9, d1: -1 };
@@ -32001,7 +32103,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     var SHB = 62, SHN = 2048, shFoc = new THREE.Vector3(), shFwd = new THREE.Vector3();
     if (GFX && !LOW) { sunLight.castShadow = true; sunLight.shadow.mapSize.set(SHN, SHN); sunLight.shadow.radius = 1.6; sunLight.shadow.bias = -0.0006; sunLight.shadow.normalBias = 0.025; var sc = sunLight.shadow.camera; sc.left = sc.bottom = -SHB / 2; sc.right = sc.top = SHB / 2; sc.near = 1; sc.far = 190; sc.updateProjectionMatrix(); }
     function followShadow(camera, focus) {
-      var k = day.keyDir, hl = Math.sqrt(k[0] * k[0] + k[2] * k[2]) || 1e-4, ax = -k[2] / hl, az = k[0] / hl, bx = k[1] * az, by = k[2] * ax - k[0] * az, bz = -k[1] * ax, tx = SHB / SHN;
+      var k = view.lampDir ? view.lampDir.dir : day.keyDir, hl = Math.sqrt(k[0] * k[0] + k[2] * k[2]) || 1e-4, ax = -k[2] / hl, az = k[0] / hl, bx = k[1] * az, by = k[2] * ax - k[0] * az, bz = -k[1] * ax, tx = SHB / SHN;
       if (focus) { toRange(focus[0], focus[1], focus[2], tR3); shFoc.set(tR3[0], tR3[1], tR3[2]); } else shFoc.copy(camR);
       camera.getWorldDirection(shFwd); dirToRange(shFwd.x, 0, shFwd.z, tR3); var fl = Math.sqrt(tR3[0] * tR3[0] + tR3[2] * tR3[2]) || 1; shFoc.x += tR3[0] / fl * 17; shFoc.z += tR3[2] / fl * 17; shFoc.y -= 4;   // (more of the box in front of the rider than behind)
       var u = shFoc.x * ax + shFoc.z * az, v = shFoc.x * bx + shFoc.y * by + shFoc.z * bz, w = shFoc.x * k[0] + shFoc.y * k[1] + shFoc.z * k[2]; u = Math.round(u / tx) * tx; v = Math.round(v / tx) * tx;   // (whole texels, or the edges crawl)
@@ -32011,6 +32113,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     }
     var tR3 = [0, 0, 0];
     var background = new THREE.Color(0.8, 0.86, 0.96), hourNow = 8.2, day = dayAt(hourNow, R.mtn), themeInfo = { id: 'backcountry', dark: false, accent: 0x18a5a0 }, clock = 0;
+    var LAMPS = R.mtn && !LOW && !!PARK.createNightLights;   // (round 5 of the league: lamps and a helmet lamp light the night, so the moon and the sky give less)
     function setTime(h) {
       if (!(h === +h)) return; hourNow = ((h % 24) + 24) % 24; day = dayAt(hourNow, R.mtn);
       var D = day, up = smooth(-6, -1.5, D.el);
@@ -32020,7 +32123,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       setLin(U.skyCol.value, [lerp(D.amb[0], D.hor[0], 0.5), lerp(D.amb[1], D.hor[1], 0.5), lerp(D.amb[2], D.hor[2], 0.5)], 0.88); U.expo.value = lerp(0.76, 0.90, smooth(34, 5, D.el)) * lerp(1.0, 2.9, D.night);   // (a high sun is the brightest light on snow: stopped down a little; open again as it sets)
       setLin(skyU.zen.value, D.zen); setLin(skyU.mid.value, D.mid); setLin(skyU.hor.value, D.hor); setLin(skyU.glowCol.value, D.glow); setLin(skyU.sunCol.value, D.sun);
       skyU.sunDir.value.set(D.sunDir[0], D.sunDir[1], D.sunDir[2]); skyU.moonDir.value.set(D.moonDir[0], D.moonDir[1], D.moonDir[2]); skyU.sunUp.value = smooth(-9, 1, D.el);
-      if (GFX) { U.sunCol.value.multiplyScalar(lerp(1.14, 1, D.night)); U.skyCol.value.multiplyScalar(lerp(0.74, 1, D.night)); }   // (more of the light comes from the sun, less from the sky: shadows are shadows)
+      if (GFX) { U.sunCol.value.multiplyScalar(lerp(1.14, 1, D.night)); U.skyCol.value.multiplyScalar(lerp(0.74, LAMPS ? 0.22 : 1, LAMPS ? smooth(0.0, 0.87, D.night) : D.night)); if (LAMPS) U.sunCol.value.multiplyScalar(lerp(1, 0.33, smooth(0.0, 0.87, D.night)) * (1 - 0.5 * smooth(0.10, 0.44, D.night) * (1 - smooth(0.55, 0.87, D.night))));   /* (the baked shadows change from the sun's to the moon's at 0.5: in the little light between them nobody sees it) */ }   // (more of the light comes from the sun, less from the sky: shadows are shadows)
       background.setRGB(D.fog[0], D.fog[1], D.fog[2]);
       sunLight.color.setRGB(D.sun[0], D.sun[1], D.sun[2]); sunLight.intensity = 1.1 * D.sunI * (0.25 + 0.75 * Math.max(up, D.night)) + 0.02;
       hemi.color.setRGB(lerp(D.amb[0], 1, 0.45), lerp(D.amb[1], 1, 0.45), lerp(D.amb[2], 1, 0.45)); hemi.groundColor.setRGB(lerp(D.amb[0], 1, 0.6), lerp(D.amb[1], 1, 0.6), lerp(D.amb[2], 1, 0.6)); hemi.intensity = lerp(0.62, 0.30, D.night); if (GFX) { sunLight.intensity *= lerp(1.30, 1, D.night); hemi.intensity *= lerp(0.80, 1, D.night); hemi.groundColor.multiplyScalar(lerp(0.86, 1, D.night)); }
@@ -37137,6 +37240,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     near ? '  float ao = (0.30 + 0.70 * t.b) * (0.45 + 0.55 * smoothstep(0.05, 0.75, vC.z / max(1.05 - vC.x, 0.12)));' : '  float ao = (0.42 + 0.58 * t.b) * (0.72 + 0.28 * vC.x);',
     '  float sh = max(b.r, 0.0) * cloudSh(vP + keyDir * ' + (near ? '0.45' : '1.6') + ');',
     '  vec3 c = snowLight(alb, N, sh, ao) + alb * skyCol * 0.14 * ao; c += (alb * vec3(1.1, 1.25, 0.7) + sn * 0.05) * sunCol * sh * 0.55 * pow(max(dot(-V, keyDir), 0.0), 3.0);',   // (the sun through the needles, and the snow on them lit from behind)
+    '  c += alb * (0.35 + 0.65 * ao) * 1.3 * lampLight(vP, N, 0.5);',   // (the lamps on the boughs)
     '  gl_FragColor = vec4(applyFog(tone(c), vP - camR, dist), 1.0);',
     '  #include <encodings_fragment>',
     '}'].join('\n'); }
@@ -37332,27 +37436,29 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     var view = HELI.createView(THREE, R, { quality: LOW ? 'low' : 'high', mapN: 1024 }); view.naturalsOff = true; view.setMaxLevel(LOW ? 8 : 9);
     view.setFrame({ frame: { ox: 0, oz: OZ, dX: 0, dZ: -1, rX: 1, rZ: 0, yaw: 0 } }); view.group.name = 'mountainWorld';
     if (launch && launch.storm && C.untrack) C.untrack();   // (back from a park: the same morning goes on, the snow as deep and the storm as near as he left it; the old trenches are not drawn again, so that snow counts as new)
-    var stage = 0, pk = 0, parks = [], forest = null, dress = null, lifts = null, people = null, jibs = null, storm = PARK.createStorm && opts.storm !== false ? (visit().C === C && launch.storm) || (launch.C = C, launch.storm = PARK.createStorm(C, launch)) : null, stormV = storm ? PARK.createStormView(THREE, view, C, storm, LOW) : null, W = Object.create(view.world), dayT = 0, clock = 0, nP = MT.parks.length;
+    var stage = 0, pk = 0, parks = [], forest = null, dress = null, lamps = null, lifts = null, people = null, jibs = null, storm = PARK.createStorm && opts.storm !== false ? (visit().C === C && launch.storm) || (launch.C = C, launch.storm = PARK.createStorm(C, launch)) : null, stormV = storm ? PARK.createStormView(THREE, view, C, storm, LOW) : null, W = Object.create(view.world), dayT = 0, clock = 0, nP = MT.parks.length;
     function build(ms) { // terrain maps, then the forest, the parks one at a time, the rest
       var t0 = now();
       if (stage === 0) { var f = view.bakeStep(ms); if (f < 1) return f * 0.55; stage = 1; if (now() - t0 > ms) return 0.55; }
       if (stage === 1) { forest = createForest(THREE, C, view, LOW); stage = 2; return 0.6; }
       if (stage === 2) { var v = createParkView(THREE, C, view, MT.parks[pk], LOW); parks.push(v); view.group.add(v.group); if (++pk >= nP) stage = 3; return 0.6 + 0.33 * pk / nP; }
-      if (stage === 3) { if (PARK.createLifts) lifts = W.lifts = PARK.createLifts(THREE, C, view, LOW); dress = createDressing(THREE, C, view, LOW); if (PARK.createJibView && C.runRails && C.runRails.length) jibs = PARK.createJibView(THREE, C, view, LOW); if (PARK.createPeople && opts.people !== false) { people = W.people = PARK.createPeople(THREE, C, view, lifts, LOW); lifts.onCarrier = people.onCarrier; } stage = 4; return 0.97; }
+      if (stage === 3) { if (PARK.createNightLights) lamps = W.lamps = PARK.createNightLights(THREE, C, view, LOW); if (PARK.createLifts) lifts = W.lifts = PARK.createLifts(THREE, C, view, LOW); dress = createDressing(THREE, C, view, LOW); if (PARK.createJibView && C.runRails && C.runRails.length) jibs = PARK.createJibView(THREE, C, view, LOW); if (PARK.createPeople && opts.people !== false) { people = W.people = PARK.createPeople(THREE, C, view, lifts, LOW); lifts.onCarrier = people.onCarrier; } stage = 4; return 0.97; }
       return 1;
     }
     var headLight = new THREE.PointLight(0xffeccc, 0, 90, 1.4); view.group.add(headLight);   // (the lights of night skiing, as the rider and what stands near them take it)
-    W.mountain = true; W.build = build; W.ready = function () { return stage === 4; }; W.view = view; W.lifts = null; W.defaultHour = 11.2; W.screens = []; W.usesShadowMap = !LOW; W.shadowsLive = function (on) { view.shadowsLive = !!on && !LOW; };
+    W.mountain = true; W.build = build; W.ready = function () { return stage === 4; }; W.view = view; W.lifts = null; W.defaultHour = 11.2;
+    W.screens = []; W.usesShadowMap = !LOW; W.shadowsLive = function (on) { view.shadowsLive = !!on && !LOW; };
     W.heightAt = function (x, z) { return C.H(x, z); };
     W.setTime = function (h) { view.setTime(h); }; W.storm = storm; W.setSky = function (m) { if (storm) storm.set(m); };
     Object.defineProperty(W, 'time', { get: function () { return view.time; } });
     var c0 = new THREE.Vector3();
     W.update = function (dt, camera, focus) {
-      if (stage < 4) return; clock += dt; if (storm) { storm.step(dt); stormV.update(dt, camera, focus); } view.update(dt, camera, focus); var i;
-      if (focus && W.key) { var kx = camera.position.x - focus[0], kz = camera.position.z - focus[2], kl = Math.sqrt(kx * kx + kz * kz) || 1; headLight.position.set(focus[0] + (kx * 5 - kz * 2.5) / kl, focus[1] + 4.5, focus[2] + (kz * 5 + kx * 2.5) / kl); headLight.intensity = W.key * view.day.night; }   // (round 24: a film's key light: the same lamp, beside the lens instead of up the hill)
+      if (stage < 4) return; clock += dt; if (storm) { storm.step(dt); stormV.update(dt, camera, focus); } view.update(dt, camera, focus); var i; if (lamps) lamps.update(dt, focus, people && people.crew && people.crew.mates);
+      if (focus && W.key) { var kx = camera.position.x - focus[0], kz = camera.position.z - focus[2], kl = Math.sqrt(kx * kx + kz * kz) || 1; headLight.position.set(focus[0] + (kx * 5 - kz * 2.5) / kl, focus[1] + 4.5, focus[2] + (kz * 5 + kx * 2.5) / kl); headLight.intensity = W.key * view.day.night * (lamps && view.lampDir ? 1 - 0.55 * Math.min(1, lamps.level) : 1); }   // (round 24: a film's key light: the same lamp, beside the lens instead of up the hill)
+      else if (view.lampDir) { headLight.position.copy(lamps.light); headLight.intensity = lamps.fill * smooth(0.10, 0.30, view.day.night); }   // (the lamps he is not casting a shadow from; in the dark the snow lit by his own)
       else if (focus) headLight.position.set(focus[0] + 3, focus[1] + 11, focus[2] + 9); if (focus) forest.rider.set(focus[0], focus[1] + 0.9, focus[2] + OZ); forest.refresh(camera, dt); for (i = 0; i < parks.length; i++) { parks[i].update(view.camR); parks[i].world.flagTime.value = clock; }
       if (people) people.update(dt, view.camR, focus, W.me); if (lifts) lifts.update(dt, view.camR); if (people) people.finish(); dress.update(view.camR); if (jibs) jibs.update(view.camR);
-      dayT -= dt; if (dayT <= 0) { dayT = 0.6; var D = view.day, kd = D.keyDir, dim = clamp(0.62 + 0.38 * smooth(-9, 6, D.el), 0, 1) * (storm ? 1 - 0.14 * storm.over : 1); if (!W.key) headLight.intensity = 1.35 * D.night; for (i = 0; i < parks.length; i++) if (parks[i].world.group.visible) parks[i].world.setDay(dim, kd); }
+      dayT -= dt; if (dayT <= 0) { dayT = 0.6; var D = view.day, kd = D.keyDir, dim = clamp(0.62 + 0.38 * smooth(-9, 6, D.el), 0, 1) * (storm ? 1 - 0.14 * storm.over : 1); if (!W.key && !view.lampDir) headLight.intensity = 1.35 * D.night; for (i = 0; i < parks.length; i++) if (parks[i].world.group.visible) parks[i].world.setDay(dim, kd); }
     };
     W.prewarm = function (camera) { if (stage < 4) return; view.prewarm(camera); forest.refresh(camera, 1, true); };
     W.relight = function () { dayT = 0; };
@@ -37360,7 +37466,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     W.settle = function (camera) { if (stage < 4) return; view.settle(camera); forest.refresh(camera, 1, true); };
     W.clearTracks = function () { view.breakTrack(); };
     W.stats2 = function () { var p = 0; parks.forEach(function (q) { p += q.state.tris; }); return { terrain: view.stats.terrainTriangles, edges: view.stats.edgeTriangles, trees: forest ? forest.tris() : 0, treeN: forest ? forest.counts() : 0, parks: p, dress: dress ? dress.tris : 0, jibs: jibs ? jibs.tris : 0, lifts: lifts ? lifts.tris() : 0, people: people ? people.tris() : 0, peopleN: people ? people.counts() : 0 }; };
-    W.dispose = function () { parks.forEach(function (q) { q.dispose(); }); if (lifts) lifts.dispose(); if (people) people.dispose(); if (dress) dress.dispose(); if (jibs) jibs.dispose(); if (stormV) stormV.dispose(); view.dispose(); };
+    W.dispose = function () { parks.forEach(function (q) { q.dispose(); }); if (lifts) lifts.dispose(); if (people) people.dispose(); if (lamps) lamps.dispose(); if (dress) dress.dispose(); if (jibs) jibs.dispose(); if (stormV) stormV.dispose(); view.dispose(); };
     return W;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -37572,7 +37678,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     function W(g) { return [1, -g, 1]; }   // (the person's color, g times as light)
     function lathe(pts, n, sx, sz) { var g = new THREE.LatheGeometry(pts.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), n); g.scale(sx || 1, 1, sz || 1); g.computeVertexNormals(); return g; }
     function mesh(S, cap, shadow) { var m = new THREE.InstancedMesh(S.build(), solid, cap); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.instanceColor.usage = m.instanceMatrix.usage = THREE.DynamicDrawUsage; m.frustumCulled = false; m.matrixAutoUpdate = false; m.count = 0; m.castShadow = !!shadow && !LOW; m.tri = m.geometry.index.count / 3; view.rangeG.add(m); return m; }
-    var solid = GFX.solidMaterial(THREE, view, { side: THREE.DoubleSide }), S;
+    var solid = GFX.solidMaterial(THREE, view, { side: THREE.DoubleSide, people: true }), S;
     (function () {
       S = GFX.Solid(THREE); S.add(lathe([[0.16, -0.16], [0.235, -0.14], [0.225, 0.02], [0.205, 0.20], [0.225, 0.38], [0.20, 0.50], [0.10, 0.565], [0.085, 0.60]], CAPN + 2, 1, 0.70), 0, 0, 0, 0, 0, 0, function (x, y) { return y < -0.12 ? W(0.55) : y > 0.55 ? W(0.7) : y > 0.17 && y < 0.24 ? W(0.88) : W1; }, MAT); if (!LOW) S.add(new THREE.SphereGeometry(0.135, 7, 5), 0, 0.52, 0.10, 0, 0, 0, W(0.78), MAT, 1, 0.55, 0.8); M.torso = mesh(S, HI, true);
       S = GFX.Solid(THREE); S.add(GFX.rbox(THREE, 0.27, 0.36, 0.13, 0.05), 0, 0.27, 0.20, 0, 0, 0, W1, MAT); S.add(GFX.rbox(THREE, 0.21, 0.16, 0.05, 0.02), 0, 0.20, 0.28, 0, 0, 0, W(0.8), MAT); M.pack = mesh(S, HI, true);
@@ -37665,7 +37771,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       } else if (st2 !== GO) { want = 0; A.base[a] += clamp(A.baseT[a] - A.base[a], -2.5 * dt, 2.5 * dt) * Math.min(1, v / 4); if (A.tm[a] < 0) { if (st2 === DONE) { var fd = Math.abs(x0 - fx) + Math.abs(z0 - fz); if (fd > 130 || !sees(a)) { anywhere(a); return; } A.tm[a] = 3; } else { A.st[a] = GO; setLine(a, A.path[a], A.l[a]); A.baseT[a] = clamp(A.base[a], -p.w * 0.7, p.w * 0.7); } } }
       if (!A.air[a]) v += clamp(want - v, -(st2 === DOWN ? 9 : 4.5) * dt, 2.6 * dt);
       var turnK = st2 === GO ? 1 : 0, w = 6.2832 / A.wl[a], dl; A.ph[a] += A.air[a] ? 0 : v * dt * w * turnK; var off = A.base[a] + A.amp[a] * Math.sin(A.ph[a]) * smooth(0, 5, v), slope = A.amp[a] * w * Math.cos(A.ph[a]) * turnK; if (p.jibs.length) { var cur = (x0 - O.x) * O.ds - (-z0 - O.s) * O.dx, offJ = roundJib(p, A.l[a], off, cur); if (offJ !== off) { slope = clamp((offJ - cur) / 4, -0.6, 0.6); off = offJ; } } dl = v * dt / Math.sqrt(1 + slope * slope); A.l[a] += dl;
-      if (A.ex[a] >= 0 && A.ex[a] < p.exits.length && p.exits[A.ex[a]].l > 30 && A.l[a] > p.exits[A.ex[a]].l) { moveOn(a); if (api.crew && st2 === DONE) sidestep(a, dt); if (p.jibs.length && !A.air[a]) offJib(a, p, dt); return; } if (A.l[a] > p.len - 8 && st2 === GO) { A.ex[a] = -1; moveOn(a); return; }
+      if (A.ex[a] >= 0 && A.ex[a] < p.exits.length && p.exits[A.ex[a]].l > 30 && A.l[a] > p.exits[A.ex[a]].l) { moveOn(a); if (api.crew && st2 === DONE) sidestep(a, dt); if (p.jibs.length && !A.air[a]) offJib(a, p, dt); if (!A.air[a]) A.y[a] = C.H(A.x[a], A.z[a]); return; } if (A.l[a] > p.len - 8 && st2 === GO) { A.ex[a] = -1; moveOn(a); return; }
       at(p, A.l[a], O); var x = O.x + O.ds * off, z = -(O.s - O.dx * off); if (dl > 0) { d = Math.sqrt((x - x0) * (x - x0) + (z - z0) * (z - z0)); if (d > 2.2 * v * dt + 0.05) { x = x0 + (x - x0) * (2.2 * v * dt + 0.05) / d; z = z0 + (z - z0) * (2.2 * v * dt + 0.05) / d; } }
       A.x[a] = x; A.z[a] = z; if (api.crew) sidestep(a, dt); if (p.jibs.length && !A.air[a]) offJib(a, p, dt); x = A.x[a]; z = A.z[a]; A.v[a] = v; var g = C.H(x, z), yawW = Math.atan2(-(O.dx + O.ds * slope), O.ds - O.dx * slope);
       if (st2 !== GO && v < 2.5) yawW = Math.atan2(-O.dx, O.ds) + (A.base[a] < 0 ? -1 : 1) * 1.35 * (1 - v / 2.5);                          // (stopped: skis across the hill, looking into the run)
@@ -41064,6 +41170,10 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
     } catch (err) {}
   }
   // round 16: bonk sound (end)
+  function lampSound(k) { // (round 25) a lamp of the run strikes close by: the soft clunk of its switch, one at a time
+    if (!audio.ctx || !audio.pool || !audio.master || !SET.sound) return; var t = audio.ctx.currentTime; k = 0.35 + 0.65 * k; audio.fired.lamp = (audio.fired.lamp || 0) + 1;
+    sndShot(audio, t, 'lowpass', 520, 0.8, 0.13 * k, 0.004, 0.07, 'sine', 118, 84, 0.17 * k, 0.004, 0.11);
+  }
   function sndTick(A, t, f) { sndShot(A, t, 'bandpass', 1000, 1, 0, 0, 0, 'triangle', f, f, 0.07, 0.002, 0.07); }
   function sndSoft() { // how soft the snow under the rider is: 0 groomed and packed .. 1 deep (the snow's depth where the rider is, and how far the skis ride in it)
     var st = sim.state, sn = null; try { sn = course.snowAt ? course.snowAt(st.pos[0], -st.pos[2]) : null; } catch (e) { sn = null; }
@@ -41132,7 +41242,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
   function audioInfo() {
     var L = audio.lv, f = audio.fired;
     return { ctx: audio.ctx ? audio.ctx.state : 'none', made: audio.made, master: audio.master ? audio.master.gain.value : 0, sound: !!SET.sound, grindHz: audio.grindHz, kind: audio.kind,
-      lv: { wind: L.wind, rush: L.rush, carve: L.carve, skid: L.skid, check: L.check, hush: L.hush, rail: L.rail }, fired: { pop: f.pop, land: f.land, clank: f.clank, thud: f.thud, tick: f.tick, thump: f.thump },
+      lv: { wind: L.wind, rush: L.rush, carve: L.carve, skid: L.skid, check: L.check, hush: L.hush, rail: L.rail }, fired: { pop: f.pop, land: f.land, clank: f.clank, thud: f.thud, tick: f.tick, thump: f.thump, lamp: f.lamp || 0 },
       levels: function (o) { var q = {}; soundLevels(q, o.sp || 0, o.mode || 'ground', o.airT || 0, o.latG || 0, o.brake || 0, o.check || 0, o.slash || 0, o.soft || 0, o.on !== false); return q; } };
   }
   var MIXES = { all: { sp: 25, latG: 1, brake: 1, check: 1, slash: 1, soft: 0.5, max: true, shots: ['pop', 'land', 'clank', 'thud', 'tick', 'pow', 'box', 'log'] }, carve: { sp: 16, latG: 0.8 }, straight: { sp: 12 }, off: { sp: 25, latG: 1, brake: 1, off: true, shots: ['land', 'clank'] } };
@@ -41772,9 +41882,9 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
         var r = e.rec;
         if (r.quality === 'crash') continue;
         // the call: its name, what it paid, its style score and the reasons for it (the full list is on the run card)
-        var cm = onMtn() && crewO ? crewO.brain.landed(r, st) : null; if (cm) { st.score += cm.bonus; r.matched = cm.by; }   // (round 23: the trick a friend just threw, thrown back at him, pays half again)
-        if (r.points > 0 && r.line) { callLine([r.name, '+' + num(r.points), 'clean', 2.1, r.style, reasons(r)]); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
-        else if (r.points > 0) { callout(r.name, '+' + num(r.points + (cm ? cm.bonus : 0)), r.quality === 'sketchy' || r.repeat ? 'sketchy' : 'clean', r.out ? 1.7 : r.kind === 'butter' ? 1.3 : 2.1, r.style, cm ? (cm.more ? 'One up on ' : 'Matched ') + cm.by + '  ·  ' + reasons(r) : reasons(r)); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
+        var cm = onMtn() && crewO ? crewO.brain.landed(r, st) : null; if (cm) { st.score += cm.bonus; r.matched = cm.by; } var dk = r.points > 0 && onMtn() && world.lamps && world.lamps.dark() ? Math.round(r.points * 0.05) * 5 : 0; if (dk) { st.score += dk; r.dark = dk; }   // (round 23: the trick a friend just threw, thrown back at him, pays half again; round 25: one in the dark pays a quarter more, which makes a lap by the helmet lamp worth a lap by the lamps: tools/lab/r24/pay.js)
+        if (r.points > 0 && r.line) { callLine([r.name, '+' + num(r.points + dk), 'clean', 2.1, r.style, dk ? 'In the dark  ·  ' + reasons(r) : reasons(r)]); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
+        else if (r.points > 0) { callout(r.name, '+' + num(r.points + (cm ? cm.bonus : 0) + dk), r.quality === 'sketchy' || r.repeat ? 'sketchy' : 'clean', r.out ? 1.7 : r.kind === 'butter' ? 1.3 : 2.1, r.style, cm ? (cm.more ? 'One up on ' : 'Matched ') + cm.by + '  ·  ' + reasons(r) : dk ? 'In the dark  ·  ' + reasons(r) : reasons(r)); lastTrick = { name: r.name, points: r.points }; pushBoard(true); }
         else if (r.out && r.quality === 'sketchy') callout(r.name, '+0', 'sketchy', 1.4, 0, r.why);
         else if (r.repeat && r.kind === 'butter') { tick(600); continue; } // (round 24: a butter that pays nothing any more is not called)
         else if (r.repeat) callout(r.name, '+0', 'sketchy', 1.6, r.style, reasons(r)); // (round 17: a repeat is called, so a trick that pays nothing says why; it was silent)
@@ -41890,7 +42000,7 @@ body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !
       updateRing(h);
       updateCamera(dt, v, h); if (window.__park.camHook) window.__park.camHook(camera, st);
       if (venue && venue.cam && venue.cam(camera, dt)) cam.init = false; // v12: the contest's broadcast shots (a rival riding, the start gate)
-      world.update(dt, camera, viewFocus(st.pos)); updateHud(h, dt); updateAudio(h);
+      world.update(dt, camera, viewFocus(st.pos)); if (world.lamps && world.lamps.struck) lampSound(world.lamps.struck); updateHud(h, dt); updateAudio(h);
       if (snowmo && snowmo.tick && !extMode && !course.world) { try { snowmo.tick(dt); modErrs = 0; } catch (e) { modFault('snowmo.tick', e); if (++modErrs > 30) snowmo = null; } } // (a module that keeps failing is let go; one bad frame is not fatal)
       if (finishTimer > 0) { finishTimer -= dt; if (finishTimer <= 0 && finishEvent) { var fe = finishEvent; finishEvent = null; showCard(fe); } }
     } else {
