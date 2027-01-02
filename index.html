@@ -200,10 +200,10 @@ body.lefty #stickZone { left: auto; right: 0; } body.lefty #stickBase { left: ca
 
 /* ---------- the tow back up ---------- */
 #ride { position: fixed; left: 0; right: 0; bottom: 0; display: none; align-items: center; gap: 14px; padding: 14px calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); pointer-events: none; background: linear-gradient(0deg, rgba(13,26,43,.8), rgba(13,26,43,0)); }
-#ride.show { display: flex; }
+#ride.show { display: flex; } @media (max-width: 480px) { #ride:has(#btnFilm:not([hidden])) { flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; } #ride:has(#btnFilm:not([hidden])) .rl { flex: 1 0 100%; } }
 #ride .rl { flex: 1; min-width: 0; } #ride .rl b { display: block; font-family: var(--font-display); font-weight: 900; font-size: 22px; text-transform: uppercase; letter-spacing: .03em; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ride .meter { margin-top: 8px; height: 6px; border-radius: 3px; background: rgba(244,248,251,.25); overflow: hidden; } #rideBar { display: block; height: 100%; width: 100%; background: var(--park); transform: scaleX(0); transform-origin: left; }
-#ride .btn { pointer-events: auto; flex: 0 0 auto; }
+#ride .btn { pointer-events: auto; flex: 0 0 auto; } body.rpleft #ride .btn { pointer-events: none; } /* (round 24: the touch that leaves a film is not also a touch on the Skip under it) */
 
 /* ---------- drawers: every menu is the same panel, docked to the bottom (portrait) or the left (landscape), the scene alive behind it ---------- */
 .sheet { position: fixed; inset: 0; display: flex; align-items: flex-end; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity .2s ease, visibility 0s linear .3s; z-index: 20; }
@@ -350,6 +350,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
 #rp16Ask { position: absolute; left: 50%; top: 50%; width: min(86%, 380px); transform: translate(-50%, -50%); display: none; flex-direction: column; gap: 12px; padding: 16px; border-radius: 10px; background: rgba(13,26,43,.95); box-shadow: 0 8px 28px rgba(4,12,22,.5), inset 0 0 0 1px rgba(244,248,251,.2); } #rp16Ask.show { display: flex; }
 #rp16Ask p { font-size: 15px; line-height: 1.4; } #rp16Ask div { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 #rp16Veil { position: fixed; inset: 0; z-index: 45; display: none; place-items: center; background: rgba(13,26,43,.9); font-family: var(--font-display); font-weight: 900; font-size: 26px; text-transform: uppercase; } #rp16Veil.show { display: grid; }
+/* round 23.3: the Edit: the picture in a film's frame, the trick's name once after its landing, nothing else */
+#rp16::before, #rp16::after { content: ''; position: absolute; left: 0; right: 0; height: 0; background: #05080d; pointer-events: none; } body.rpfilm #rp16::before { top: 0; height: 12%; } body.rpfilm #rp16::after { bottom: 0; height: 12%; }
+body.rpfilm .rptop, body.rpfilm #rp16 .rpbot > *:not(#rp16Cap) { display: none !important; } body.rpfilm #rp16 .rpbot { bottom: 12%; background: none; pointer-events: none; z-index: 2; } body.rpfilm #rp16Cap { position: static; max-width: 100%; background: none; font-size: clamp(20px, 6.4vmin, 26px); white-space: normal; text-overflow: clip; overflow: visible; text-wrap: balance; text-shadow: 0 1px 10px rgba(4,12,22,.7); }
 #rp16List { position: fixed; inset: 0; z-index: 30; display: none; align-items: flex-end; } #rp16List.show { display: flex; } #rp16List .panel { transform: none; max-height: 82%; }
 #rp16Items { list-style: none; display: flex; flex-direction: column; gap: 8px; } #rp16Items li { display: flex; gap: 8px; align-items: stretch; }
 .rpplay { flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 8px 12px; border-radius: 4px; text-align: left; background: rgba(244,248,251,.08); box-shadow: inset 0 0 0 1px rgba(244,248,251,.16); }
@@ -392,7 +395,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   <div id="grabDial"><div class="tw" id="grabTw"></div><div class="ring"></div><div class="hub"></div><i data-g="truck" style="left:0;top:-52px">Truck</i><i data-g="tail" style="left:0;top:52px">Tail</i><i data-g="mute" style="left:-58px;top:0">Mute</i><i data-g="japan" style="left:58px;top:0">Japan</i><i data-g="nose" style="left:44px;top:-36px">Nose</i><i data-g="blunt" style="left:44px;top:36px">Blunt</i><i data-g="nose" style="left:-44px;top:-36px">Nose</i><i data-g="blunt" style="left:-44px;top:36px">Blunt</i><div id="grabKnob"></div><div id="grabTag"></div></div>
 </div>
 
-<div id="ride"><div class="rl"><b id="rideLbl">Tow back up</b><div class="meter"><i id="rideBar"></i></div></div><button class="btn" id="btnSkip" aria-label="Skip the ride">Skip</button></div>
+<div id="ride"><div class="rl"><b id="rideLbl">Tow back up</b><div class="meter"><i id="rideBar"></i></div></div><button class="btn" id="btnFilm" aria-label="Watch the film of this lap" hidden>Film</button><button class="btn" id="btnSkip" aria-label="Skip the ride">Skip</button></div>
 
 <section class="sheet show" id="intro">
   <div class="panel">
@@ -415,6 +418,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       <div class="setrow" id="rowHaptics"><span class="lbl">Vibration</span><div class="seg" data-set="haptics"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Trail guide</span><div class="seg" data-set="trail"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Crew</span><div class="seg" data-set="crew"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+      <div class="setrow"><span class="lbl">Lap film</span><div class="seg" data-set="film"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Coaching hints</span><div class="seg" data-set="hints"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Camera auto zoom</span><div class="seg" data-set="zoom"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow"><span class="lbl">Graphics</span><div class="seg" data-set="quality"><button data-v="auto">Auto</button><button data-v="high">High</button><button data-v="low">Low</button></div></div>
@@ -16863,7 +16867,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         for (q = 0; q < row - 1; q++) { var v = base + k * row + q; dquad(v, v + 1, v + row + 1, v + row); }
       }
     }
+    var TALL = [];   // (round 24) [x, z, radius, top, bottom]: every post, flag and board that stands in the park, for a camera that must see past them (src/edit.js)
     function poleShadow(x, y0, y1, z, halfW, alpha) {
+      if (EMBED) TALL.push([x, z, Math.max(0.06, halfW * 0.6), y1, y0]);
       var A = [], B = [], px = -SUN[2], pz = SUN[0], l = Math.sqrt(px * px + pz * pz) || 1, k, n = Math.max(3, Math.ceil((y1 - y0) * (SUN_H / SUN[1]) / 0.7));
       n = Math.min(n, LOW || RAILS.length > 22 ? 4 : RAILS.length > 16 ? 8 : 14);   // (round 13: a crowded park, four steps a leg)
       px *= halfW / l; pz *= halfW / l;
@@ -16918,7 +16924,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         for (iu = 0; iu <= nu; iu++) { var u = iu / nu; flagVert([x + WIND[0] * u * w, yy, z + WIND[2] * u * w], FLAG_N, u * 1.25, phase + t * 2.2, mulc(c, (1 - 0.12 * u) * k)); }
       }
       for (iv = 0; iv < nv; iv++) for (iu = 0; iu < nu; iu++) { var a = base + iv * (nu + 1) + iu; flag.i.push(a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1); }
-      poleShadow(x, y0, y0 + height, z, 0.16, 0.30);
+      poleShadow(x, y0, y0 + height, z, 0.16, 0.30); if (EMBED) TALL.push([x + WIND[0] * 0.4, z + WIND[2] * 0.4, 0.42, y0 + height, y0 + height * 0.26]);
     }
     function pennantAt(P, col, size) { // small triangular flag hanging from point P
       var phase = rand() * TAU, k = nightK(P[0], P[2]), c = mulc(col, k);
@@ -16957,6 +16963,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         aoDisc(px, pz, 0.45, 0.22);
       }
       props.boxAA(x, cy, z, w + 0.12, h + 0.12, 0.07, DARK, WHITE, turn);
+      if (EMBED) for (k = -2; k <= 2; k++) TALL.push([x + rt[0] * w * k / 5, z + rt[2] * w * k / 5, w / 10, y0 + clear + h, y0 + clear]);
       var c0 = [x - rt[0] * w / 2 + nrm[0] * 0.045, z - rt[2] * w / 2 + nrm[2] * 0.045], c1 = [x + rt[0] * w / 2 + nrm[0] * 0.045, z + rt[2] * w / 2 + nrm[2] * 0.045];
       signQuad(c0, c1, cy - h / 2, cy - h / 2, h, uv, false);
       var A = [], B = [];
@@ -19142,7 +19149,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       plainColors.forEach(function (c) { c.setRGB(toLin(c.r), toLin(c.g), toLin(c.b)); });
       mapTextures.forEach(function (t) { t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; });
       group.traverse(function (o) { if (o.isMesh) { o.frustumCulled = true; if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); } });
-      return { group: group, grid: terrain.grid, forms: snowX.count ? { p: snowX.p, i: snowX.i } : null, flagTime: flagTime,
+      return { group: group, posts: TALL, grid: terrain.grid, forms: snowX.count ? { p: snowX.p, i: snowX.i } : null, flagTime: flagTime,
         setDay: function (dim, sun) { var d = toLin(clamp(dim, 0, 1)); dimMats.forEach(function (m) { m.color.setRGB(d, d, d); }); lampMats.forEach(function (m) { var w = dim < 0.75 ? 1 : 0.15; m.color.setRGB(w, w, w); if (m.isPointsMaterial) m.visible = dim < 0.75; }); shDirU.value.set(sun[0], Math.max(0.1, sun[1]), sun[2]); },
         dispose: function () { group.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); allTextures.forEach(function (t) { t.dispose(); }); parkedSleds.forEach(function (sl) { sl.dispose(); }); } };
     })();
@@ -20535,6 +20542,183 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   Object.keys(THEMES).forEach(function (id) { PARK.WORLD_THEMES[id] = { id: id, dark: THEMES[id].dark, accent: THEMES[id].accent }; });
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* ---- edit.js ---- */
+/* Hot Laps: the Edit (round 23.3). Every lap comes back as a short ski film on the lift up: the lap's best tricks, cut to a beat, each from a
+   camera somebody could have stood at, every landing on the beat. It plays the recording of src/replay.js, so it is the player's own ride.
+   PARK.EDIT.job(run, tricks, C, mates, portrait) -> null or { step(): plans one shot, true when done, plan }; plan(...) does it in one go
+   a plan: { len, B, shots: [{ b0, beats, kind, parts: [[film beats, run from, run to, ramp]], name, points, cam: { p (tripod) or a0, a1, e0, e1, D (moving), blind, back, crew, hide, lines } }] }   (no THREE, no DOM: used by the tests)
+   PARK.EDIT.timeAt(shot, sec)      the moment of the run that second sec of the shot shows
+   PARK.EDIT.score(ctx, plan)       the beat: an original loop made once from sums, muffled while the rider is in the air, back in full on the landing
+   PARK.EDIT.earned(moments, seen)  a film plays by itself only after a lap with a trick worth it that the films so far have not shown
+   PARK.createEdit(o)               -> { film(run, plan, C, mates) }, a film: { plan, len, clock, step(dt) -> moment or -1, place(cam, mid, dt) -> cut?, stop() } */
+(function (root) {
+  'use strict';
+  var PARK = root.PARK = root.PARK || {};
+  var BPM = 88, B = 60 / BPM;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+  // ---------------------------------------------------------------- what to show
+  // a trick's action in the recording: from the moment the snow is left to the moment it is touched for good
+  function action(run, k) {
+    var a = -1, b = -1, t, m, end = Math.min(run.dur, k.t1 + 0.25);
+    for (t = k.t0; t <= end; t += 1 / 30) { m = run.modeAt(t); if (m === 'air' || m === 'rail') { if (a < 0) a = t; b = t; } else if (m === 'crash') return null; }
+    return a < 0 || b - a < 0.45 ? null : { a: a, b: b + 1 / 30, name: k.name, points: k.points, kind: k.kind, q: k.q };
+  }
+  function crashed(run, a, b) { for (var t = a; t < b; t += 0.1) if (run.modeAt(t) === 'crash') return true; return false; }
+  // the lap's moments, the best first
+  function moments(run, tricks) { var A = []; (tricks || []).forEach(function (k) { if (!(k.points > 0) || k.kind === 'butter' || k.kind === 'slash') return; var c = action(run, k); if (c && c.a > 1.2 && c.b + 1.3 < run.dur && !crashed(run, c.b, c.b + 1.3)) A.push(c); }); return A.sort(function (p, q) { return q.points - p.points; }); }
+  // does this lap get a film by itself? A trick worth it, and one that the films so far today have not shown: a new name, or the same done better
+  var WORTH = 400, WORTH_RAIL = 250;   // (rails pay less for as much)
+  // when films play by themselves: at most 4 in any 10 lifts, and not two lifts in a row unless he beat his best trick so far. turn(lift, best, H) -> true; H = { plays: [lift numbers], best }, kept by the page
+  function turn(n, points, H) { var c = 0, i; for (i = 0; i < H.plays.length; i++) if (H.plays[i] > n - 10) c++; return c < 4 && (H.plays[H.plays.length - 1] !== n - 1 || points > H.best); }
+  var OFFER = 200, SMALL = 600, SHORT = 22;   // (a lap with less than OFFER has no film; a best trick under SMALL makes one of at most SHORT beats: 15 s)
+  function worth(k) { return k.points >= (k.kind === 'rail' ? WORTH_RAIL : WORTH); }
+  function earned(A, seen) { var h = A[0]; return !!h && A.some(worth) && !(seen && seen[h.name] >= h.points); }
+  // the plan is made a shot at a time (job.step(): one shot a frame, true when done), so that no frame on the lift pays for all of it
+  function job(run, tricks, C, mates, port) {
+    var A = moments(run, tricks), i, x, used = {}, pick, shots = [], todo = [], b0 = 0, hero = A[0], out = { plan: null, best: A };
+    if (!hero) return null; pick = [hero]; A = A.filter(function (k) { return k === hero || k.points >= Math.min(200, hero.points * 0.5); });
+    for (i = 1; i < A.length && pick.length < 3; i++) { x = A[i]; if (!pick.some(function (p) { return Math.abs(p.a - x.a) < 3; }) && !used[x.name] && x.name !== hero.name) { used[x.name] = 1; pick.push(x); } }
+    for (i = 1; i < A.length && pick.length < 3; i++) { x = A[i]; if (!pick.some(function (p) { return Math.abs(p.a - x.a) < 3; })) pick.push(x); }
+    function high(k) { var t, m = 0, p; for (t = k.a; t <= k.b; t += 0.1) { p = run.originAt(t, A3); m = Math.max(m, p[1] - C.H(p[0], p[2])); } return m; }   // how high he got
+    function trick(k, kind, pre, slow) { var n = Math.max(2, Math.round((k.b - k.a) * slow / B)), L = []; if (pre) L.push([pre, k.a - pre * B, k.a, 0]); L.push([n, k.a, k.b, 0.5]); L.push([1, k.b, k.b + B, 0]); return { kind: k.kind === 'rail' && kind !== 'round' ? 'side' : kind, parts: L, name: k.name, points: k.points, a: k.a, b: k.b, low: k.kind === 'rail' || high(k) < 1.6 }; }   // (one beat of riding away after a landing: 0.68 s)
+    function beats(L) { return L.reduce(function (n, s) { return n + s.parts.reduce(function (q, p) { return q + p[0]; }, 0); }, 0); }
+    // one: the rider comes down the hill past the lens, as fast as this lap went and with his friends if they were there. Last: the best one again, close, slow, the lens going round with the hill behind him
+    var small = hero.points < SMALL, g = fastest(run, pick, mates), pass = g >= 0 ? { kind: 'pass', parts: [[small ? 3 : 4, g - (small ? 1.5 : 2) * B, g + (small ? 1.5 : 2) * B, 0]], name: '', points: 0 } : null, rest = pick.slice(1).sort(function (p, q) { return p.a - q.a; }).map(function (k, n) { return trick(k, n % 2 ? 'chase' : 'under', 1, 1.25); }), L1 = trick(hero, 'land', small ? 1 : 2, small ? 1.2 : 1.45), L2 = trick(hero, 'round', 0, small ? 1.8 : 2.3), all;
+    L2.again = true; function list() { return (pass ? [pass] : []).concat(rest, L1 ? [L1] : [], [L2]); } all = list();
+    if (small) while (beats(all) > SHORT) { if (rest.length) rest.sort(function (p, q) { return p.points - q.points; }).shift(); else if (pass) pass = null; else if (L1) { L1 = null; L2.again = false; } else break; rest.sort(function (p, q) { return p.a - q.a; }); all = list(); }
+    all.forEach(function (s) { s.b0 = b0; s.beats = beats([s]); b0 += s.beats; shots.push(s); todo.push(s); });
+    out.step = function () { var s = todo.shift(); if (s) s.cam = frameUp(s, run, C, mates || [], port); if (!todo.length && !out.plan) out.plan = { len: b0 * B, beats: b0, B: B, shots: shots, hero: hero }; return !!out.plan; };
+    return out;
+  }
+  function plan(run, tricks, C, mates, port) { var j = job(run, tricks, C, mates, port); if (!j) return null; while (!j.step()) ; return j.plan; }
+  function speed(run, t) { var a = run.originAt(Math.max(0, t - 0.15), A3), b = run.originAt(Math.min(run.dur, t + 0.15), B3); return Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2) + Math.pow(b[2] - a[2], 2)) / 0.3; }
+  var A3 = [0, 0, 0], B3 = [0, 0, 0], D3 = [0, -1], M3 = [0, 0, 0];
+  // where a friend was at a moment of the lap; null when he was not near then. tr = { run, i }
+  function mateAt(tr, t, o) { var r = tr.run, i = r.at(t), f = r.at.f, j = Math.min(r.n - 1, i + 1); if (Math.abs(r.T[i] - t) > 0.25 || r.T[j] - r.T[i] > 0.25) return null; r.originAt(t, o); return Math.abs(r.P[i * 3] - r.P[j * 3]) + Math.abs(r.P[i * 3 + 2] - r.P[j * 3 + 2]) > 6 ? null : o; }
+  function fastest(run, pick, mates) {
+    var t, bt = -1, bv = 5, v, u, ok, p = [0, 0, 0];
+    for (t = 2 * B + 0.5; t < run.dur - 2 * B - 0.2; t += 0.5) { ok = !pick.some(function (q) { return t > q.a - 3 && t < q.b + 3; }); for (u = -2 * B; u <= 2 * B && ok; u += 0.15) if (run.modeAt(t + u) !== 'ground') ok = false; if (!ok) continue;
+      v = speed(run, t); run.originAt(t, p); (mates || []).forEach(function (m) { var q = mateAt(m, t, M3), d = q ? Math.sqrt(Math.pow(q[0] - p[0], 2) + Math.pow(q[2] - p[2], 2)) : 99; if (d < 18 && d > 2) v += 3; }); if (v > bv) { bv = v; bt = t; } }
+    return bt;
+  }
+  function timeAt(s, sec) { var q = sec / B, i, p, f; for (i = 0; i < s.parts.length; i++) { p = s.parts[i]; if (q <= p[0] || i === s.parts.length - 1) { f = clamp(q / p[0], 0, 1); return p[1] + (p[2] - p[1]) * (f + p[3] * Math.sin(2 * Math.PI * f) / (2 * Math.PI)); } q -= p[0]; } return 0; }
+
+  // ---------------------------------------------------------------- where the camera stands: many places are tried, each against the whole shot; the one that sees him all the way, with the hill behind him, wins
+  function dirAt(run, t, w) { w = w || 0.25; var a = run.originAt(Math.max(0, t - w), A3), b = run.originAt(Math.min(run.dur, t + w), B3), x = b[0] - a[0], z = b[2] - a[2], l = Math.sqrt(x * x + z * z); D3[0] = l < 0.05 ? 0 : x / l; D3[1] = l < 0.05 ? -1 : z / l; return D3; }
+  // the place of the lens at moment t of the run, a share f into the shot, for a rider whose middle is at (x, y, z): a pure function, so a place can be tried before it is filmed from
+  function lensAt(c, run, C, x, y, z, t, f, o) {
+    if (c.p) { o[0] = c.p[0]; o[1] = c.p[1]; o[2] = c.p[2]; return 0; }
+    var d = dirAt(run, t, 0.6), a = Math.atan2(d[0], d[1]) + Math.PI + lerp(c.a0, c.a1, smooth(f)), e = lerp(c.e0, c.e1, f), g, up = 0; o[0] = x + Math.sin(a) * Math.cos(e) * c.D; o[1] = y + Math.sin(e) * c.D; o[2] = z + Math.cos(a) * Math.cos(e) * c.D;
+    g = Math.max(C.H(o[0], o[2]), C.H(lerp(o[0], x, 0.25), lerp(o[2], z, 0.25)) - 0.2) + (c.low ? 0.4 : 0.7); if (g > o[1]) { up = g - o[1]; o[1] = g; } return up;
+  }
+  // what stands round this shot and could come between: lift towers, sign and gate posts, edge markers, friends are looked up as they moved
+  function posts(s, run, C) {
+    var t0 = s.parts[0][1], t1 = s.parts[s.parts.length - 1][2], L = [], P = [], t; for (t = t0; t <= t1 + 0.3; t += 0.4) P.push(run.originAt(t, [0, 0, 0]));
+    function near(x, z) { for (var i = 0; i < P.length; i++) if (Math.abs(P[i][0] - x) < 26 && Math.abs(P[i][2] - z) < 26) return true; return false; }
+    (C.mountain && C.mountain.solids || []).forEach(function (q) { if (near(q.x, q.z)) L.push([q.x, q.z, Math.max(0.25, q.r), C.H(q.x, q.z) + q.h]); });
+    var M = C.mountain; if (M) { (M.marks || []).forEach(function (q) { if (near(q.x, -q.s)) L.push([q.x, -q.s, 0.3, C.H(q.x, -q.s) + 2.2]); });
+      (M.gates || []).forEach(function (q) { if (!near(q.x, -q.s)) return; for (var u = -1; u <= 1; u += 0.2) L.push([q.x + u * q.dir[1] * q.half, -(q.s - u * q.dir[0] * q.half), q.half * 0.12, 1e4, C.H(q.x, -q.s) + 3]); }); }   // (a gate: its banner from 3 m up)
+    var K = M && M.posts; if (K) for (var id in K) K[id].forEach(function (q) { if (near(q[0], q[1])) L.push(q); });   // (what stands in the parks: flags, height poles, boards)
+    return L;
+  }
+  function hitsPost(L, c, p) { // does the line from the lens to his middle pass one of them?
+    var i, q, dx = p[0] - c[0], dz = p[2] - c[2], l2 = dx * dx + dz * dz || 1e-6, f, y; for (i = 0; i < L.length; i++) { q = L[i]; f = clamp(((q[0] - c[0]) * dx + (q[1] - c[2]) * dz) / l2, 0, 0.97); if (Math.pow(c[0] + dx * f - q[0], 2) + Math.pow(c[2] + dz * f - q[1], 2) > Math.pow(q[2] + 0.15 + 0.8 * f, 2)) continue; y = lerp(c[1], p[1], f); if (y < q[3] + 0.4 && !(q[4] > y + 0.9 * f + 0.1)) return true; } return false; }
+  function clearTo(C, c, p, lo) { // terrain and trees between the lens and a point `lo` above his feet
+    for (var i = 1, n = 10, f, x, z; i < n; i++) { f = i / n; x = lerp(c[0], p[0], f); z = lerp(c[2], p[2], f); if (C.H(x, z) > lerp(c[1], p[1] + lo, f) - 0.12) return false; if (f < 0.93 && C.open && C.open.treeNear && C.open.treeNear(x, -z, 1.7)) return false; } return true; }
+  function hill(C, c, p) { // how good the background is: 0 sky, half a wall close behind him, 1 a hill or a forest with air between: two lines carried on past him, at his head and at his feet
+    var n = 0, k, i, D = [6, 16, 36, 80, 170, 340], dx = p[0] - c[0], dz = p[2] - c[2], l = Math.sqrt(dx * dx + dz * dz) || 1, m, h; for (k = 0; k < 2; k++) { m = (p[1] + (k ? 2.1 : 0.9) - c[1]) / l; for (i = 0; i < 6; i++) { h = C.H(p[0] + dx / l * D[i], p[2] + dz / l * D[i]); if (h > p[1] + (k ? 2.1 : 0.9) + m * D[i]) { n += i < 2 ? 0.55 : 1; break; } } } return n / 2; }
+  var TIM = [0, 0.5, 1, 0.25, 0.75, 0.12, 0.37, 0.62, 0.87], K3 = [0, 0, 0], L3 = [0, 0, 0], N3 = [0, 0, 0];
+  function frameUp(s, run, C, mates, port) {
+    var t0 = s.parts[0][1], t1 = s.parts[s.parts.length - 1][2], a = s.a === undefined ? lerp(t0, t1, 0.5) : s.a, b = s.b === undefined ? a : s.b, best = null, bs = -1e9, L = posts(s, run, C), tries = [], T = TIM.map(function (f) { return timeAt(s, f * s.beats * B); }), hero = s.kind === 'round';
+    function moving() { var D = hero ? (port ? 5.4 : 4.8) : port ? 5.6 : 5, sg; for (sg = -1; sg <= 1; sg += 2) (hero ? [[2.7, 1.5, 0.10, 0.22, 0], [2.4, 1.0, 0.14, 0.26, 0], [2.0, 1.1, 0.24, 0.30, 0.1], [1.5, 2.5, 0.20, 0.20, 0], [1.3, 0.4, 0.12, 0.26, 0.1], [1.0, 0.3, 0.30, 0.36, 0.5], [2.6, 1.9, 0.40, 0.46, 0.8]] : [[0.75, 0.25, 0.18, 0.18, 0], [0.45, 0.9, 0.24, 0.24, 0], [1.5, 0.9, 0.16, 0.2, 0], [0.2, 0, 0.36, 0.36, 0.6]]).forEach(function (q) { var lk = s.low ? 0.4 : 1; tries.push({ a0: q[0] * sg, a1: q[1] * sg, e0: q[2] * lk, e1: q[3] * lk, D: D, low: !!s.low, cost: q[4] }); }); }
+    function tripods() {
+      var A = run.originAt(a, [0, 0, 0]), E = run.originAt(b, [0, 0, 0]), d = dirAt(run, (a + b) / 2).slice(), base = s.kind === 'land' ? E : A, al = s.kind === 'land' ? [7, 11, 3, 15] : s.kind === 'pass' ? [2, 6, 0] : s.kind === 'side' ? [5, 8, 2] : [4, 8, 1, 13], ac = s.kind === 'land' ? [4, 6, 9] : s.kind === 'pass' ? [3, 4.2, 6] : [4.5, 6.5, 9, 19], up = s.kind === 'pass' ? [0.7, 1.4] : s.low ? [0.4, 0.8, 1.5] : [0.9, 1.9, 3.4], sg, i, j, k, c;
+      for (sg = -1; sg <= 1; sg += 2) for (i = 0; i < al.length; i++) for (j = 0; j < ac.length; j++) for (k = 0; k < up.length; k++) { c = [base[0] + d[0] * al[i] - d[1] * ac[j] * sg, 0, base[2] + d[1] * al[i] + d[0] * ac[j] * sg]; c[1] = C.H(c[0], c[2]); if (!(c[1] === c[1])) continue; c[1] += up[k]; if (C.open && C.open.treeNear && C.open.treeNear(c[0], -c[2], 2.4)) continue; tries.push({ p: c, cost: 0.1 * (i + j) + 0.1 * k }); } }
+    function judge(c) { // blocked anywhere: nearly out of the question. Then the hill behind him, then a friend in the picture
+      var v = -c.cost, q, i, k, t, p, m, near = 99, D, w, blind = 0, back = 0, crew = 0, up; for (i = 0; i < T.length; i++) { t = T[i]; p = run.originAt(t, K3); up = lensAt(c, run, C, p[0], p[1] + 0.9, p[2], t, TIM[i], L3); q = L3; D = Math.sqrt(Math.pow(p[0] - q[0], 2) + Math.pow(p[1] + 0.9 - q[1], 2) + Math.pow(p[2] - q[2], 2)); near = Math.min(near, D); w = t > a - 0.3 && t < b + 0.3 ? 1.5 : 1; v -= up * 0.5;
+        N3[0] = p[0]; N3[1] = p[1] + 0.9; N3[2] = p[2]; if (!clearTo(C, q, p, 0.35) || hitsPost(L, q, N3)) { blind += w; v -= 3 * w; if (v < bs - 4) return null; } else back += hill(C, q, p);
+        for (k = 0; k < mates.length; k++) { m = mateAt(mates[k], t, M3); if (!m) continue; var dx = p[0] - q[0], dz = p[2] - q[2], l = Math.sqrt(dx * dx + dz * dz) || 1, al2 = ((m[0] - q[0]) * dx + (m[2] - q[2]) * dz) / l, ac2 = Math.abs((m[0] - q[0]) * dz - (m[2] - q[2]) * dx) / l; if (al2 > -1 && al2 < l + 0.3 && ac2 < 0.9 + 0.3 * Math.max(0, al2) / l) { v -= 2; } else if (al2 > 2 && ac2 < al2 * (port ? 0.16 : 0.4)) crew++; } }
+      v += (hero ? 3.2 : 2.4) * back / T.length + 1.6 * Math.min(1, crew / 4) - (near < 2.2 ? 6 : 0); c.v = v; c.blind = blind; c.back = back / T.length; c.crew = crew; return c; }
+    // the nine moments above pass over a roll or a lip that hides him for a blink (the pipe film of the first try lost him behind the wall for a quarter of a second): the best few are looked at again, every 15th of a second
+    function closely() { var k, i, n = Math.ceil(s.beats * B * 15), t, p, q, c, miss, least = 1e9; tries.sort(function (x, y) { return y.v - x.v; }); best = null;
+      for (k = 0; k < tries.length && k < 9; k++) { c = tries[k]; if (k && c.v < tries[0].v - 5) break; miss = 0; for (i = 0; i <= n; i++) { t = timeAt(s, i / n * s.beats * B); p = run.originAt(t, K3); lensAt(c, run, C, p[0], p[1] + 0.9, p[2], t, i / n, L3); q = L3; N3[0] = p[0]; N3[1] = p[1] + 0.9; N3[2] = p[2]; if (!clearTo(C, q, p, 0.45) || hitsPost(L, q, N3)) miss++; } c.miss = miss / (n + 1); if (c.miss * 12 - c.v < least) { least = c.miss * 12 - c.v; best = c; } if (!miss) break; }
+      if (best) { best.blind = best.miss; bs = best.v; } }
+    function judgeAll() { bs = -1e9; tries = tries.filter(function (c) { if (!judge(c)) { return false; } if (c.v > bs) bs = c.v; return true; }); closely(); }
+    if (!hero && s.kind !== 'chase') tripods(); judgeAll();
+    if (!best || best.blind > 0) { var was = best; tries = []; moving(); if (!hero) tries.forEach(function (c) { c.cost += 0.6; }); judgeAll(); if (was && (!best || was.miss * 12 - was.v <= best.miss * 12 - best.v)) best = was; if (best && !best.p && !hero) s.kind = 'chase'; }
+    // friends who would cover him in this shot sit it out; the lines of sight are kept for the strangers (who are cleared off them)
+    best.hide = mates.map(function (m) { return T.some(function (t, i) { var p = run.originAt(t, K3), q, dx, dz, l, u, w; lensAt(best, run, C, p[0], p[1] + 0.9, p[2], t, TIM[i], L3); q = mateAt(m, t, M3); if (!q) return false; dx = p[0] - L3[0]; dz = p[2] - L3[2]; l = Math.sqrt(dx * dx + dz * dz) || 1; u = ((q[0] - L3[0]) * dx + (q[2] - L3[2]) * dz) / l; w = Math.abs((q[0] - L3[0]) * dz - (q[2] - L3[2]) * dx) / l; return u > -2 && (u < l + 0.3 && w < 0.9 || u < 0.6 * l && w < 0.8 + 0.7 * Math.max(0, u)); }); });   // (nor does anybody fill the edge of the picture, close to the lens)
+    best.lines = T.map(function (t, i) { var p = run.originAt(t, [0, 0, 0]); lensAt(best, run, C, p[0], p[1] + 0.9, p[2], t, TIM[i], L3); return [L3[0], L3[2], p[0], p[2]]; });
+    return best;
+  }
+
+  // ---------------------------------------------------------------- the beat: two bars, drums and a low pad on separate loops, summed once into a buffer
+  var loops = null;
+  // the sums are queued and worked off a few milliseconds at a time (makeLoops(ctx, ms) -> done?), so that nothing stalls while he gets on the lift; makeLoops(ctx) does what is left in one go
+  function makeLoops(ctx, ms) {
+    if (!loops || loops.ctx !== ctx) { loops = queue(ctx); if (ms) return false; } var L = loops, t0 = now(), q, e, i; while (L.q.length) { q = L.q[0]; e = Math.min(q.n, q.i + 256); for (i = q.i; i < e; i++) q.A[(q.i0 + i) % L.N] += q.f(i / L.R, i); q.i = e; if (e >= q.n) L.q.shift(); if (ms && now() - t0 > ms) return false; } return ms ? true : L;
+  }
+  function now() { return root.performance ? root.performance.now() : Date.now(); }
+  function queue(ctx) {
+    var Q = [], R = 22050, N = Math.round(8 * B * R), dr = ctx.createBuffer(1, N, R), pd = ctx.createBuffer(1, N, R), D = dr.getChannelData(0), P = pd.getChannelData(0), sd = 7;
+    function rnd() { sd = (sd * 16807) % 2147483647; return sd / 1073741823.5 - 1; }
+    function put(A, beat, len, f) { Q.push({ A: A, i0: Math.round(beat * B * R), n: Math.round(len * R), i: 0, f: f }); }
+    [0, 1.5, 2.56, 4, 5.06, 6.5].forEach(function (b, k) { put(D, b, 0.32, function (t) { return (k === 1 || k === 4 ? 0.5 : 0.85) * Math.sin(6.2832 * (46 * t + 5.2 * (1 - Math.exp(-t * 24)))) * Math.exp(-t * 11) * Math.min(1, t * 900); }); });
+    [1, 3, 5, 7].forEach(function (b) { var lo = 0; put(D, b, 0.24, function (t) { var w = rnd(); lo += (w - lo) * 0.5; return (0.30 * (w - lo) + 0.26 * lo) * Math.exp(-t * 17) + 0.24 * Math.sin(6.2832 * 186 * t) * Math.exp(-t * 26); }); });
+    for (var h = 0; h < 16; h++) (function (b, g, l) { var z = 0; put(D, b, l, function (t) { var w = rnd(), o = w - z; z = w; return g * o * Math.exp(-t * (l > 0.1 ? 16 : 60)); }); })(h * 0.5 + (h % 2 ? 0.07 : 0), h % 2 ? 0.07 : 0.11, h === 7 ? 0.2 : 0.07);
+    // D minor 9, then B flat major 9: a soft electric-piano tone, one chord to a bar, and a bass under it
+    [[0, [146.8, 174.6, 220, 261.6, 329.6]], [4, [116.5, 174.6, 220, 261.6, 293.7]]].forEach(function (c) { [0, 2.56].forEach(function (off, s) { c[1].forEach(function (f, k) { put(P, c[0] + off + k * 0.018, s ? 0.95 : 1.75, function (t) { var e = Math.min(1, t * 120) * Math.exp(-t * 1.7) * Math.min(1, ((s ? 0.95 : 1.75) - t) * 12); return 0.058 * e * (Math.sin(6.2832 * f * t + 1.1 * Math.exp(-t * 5) * Math.sin(6.2832 * 2 * f * t)) + 0.3 * Math.sin(6.2832 * f * 1.004 * t)); }); }); }); });
+    [[0, 73.4, 1.3], [1.5, 73.4, 0.5], [2.56, 87.3, 1.2], [4, 58.3, 1.3], [5.5, 58.3, 0.5], [6.5, 65.4, 1.2]].forEach(function (n) { put(P, n[0], n[2] * B, function (t) { return 0.20 * Math.sin(6.2832 * n[1] * t + 0.35 * Math.sin(6.2832 * n[1] * 2 * t)) * Math.min(1, t * 140) * Math.min(1, (n[2] * B - t) * 30) * Math.exp(-t * 0.9); }); });
+    return { ctx: ctx, dr: dr, pd: pd, q: Q, N: N, R: R };
+  }
+  function score(ctx, out, pl, at) { // the drums drop out on the way up and come back on the landing; everything is under a lid while the rider is off the snow
+    var L = makeLoops(ctx), g = ctx.createGain(), f = ctx.createBiquadFilter(), dg = ctx.createGain(), a = ctx.createBufferSource(), b = ctx.createBufferSource(), end = at + pl.len;
+    a.buffer = L.dr; b.buffer = L.pd; a.loop = b.loop = true; f.type = 'lowpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(15000, at); g.gain.setValueAtTime(0.62, at); dg.gain.setValueAtTime(1, at);
+    pl.shots.forEach(function (s) { var t = at + s.b0 * B, k; for (k = 0; k < s.parts.length; k++) { if (s.parts[k][3]) { var t2 = t + s.parts[k][0] * B; f.frequency.setValueAtTime(15000, t); f.frequency.exponentialRampToValueAtTime(420, t + 0.18); f.frequency.setValueAtTime(420, t2 - 0.02); f.frequency.linearRampToValueAtTime(15000, t2); dg.gain.setValueAtTime(1, t); dg.gain.linearRampToValueAtTime(0.0001, t + 0.14); dg.gain.setValueAtTime(0.0001, t2 - 0.02); dg.gain.linearRampToValueAtTime(1, t2); } t += s.parts[k][0] * B; } });
+    g.gain.setValueAtTime(0.62, end - 0.5); g.gain.linearRampToValueAtTime(0.0001, end + 0.5);
+    a.connect(dg); dg.connect(f); b.connect(f); f.connect(g); g.connect(out); a.start(at); b.start(at); a.stop(end + 0.6); b.stop(end + 0.6);
+    return { stop: function () { var t = ctx.currentTime; try { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.06); a.stop(t + 0.4); b.stop(t + 0.4); } catch (e) {} } };
+  }
+
+  // ---------------------------------------------------------------- the film as it runs
+  function createEdit(o) {
+    return { film: function (run, pl, C, mates) {
+      var THREE = o.THREE, clock = 0, cur = -1, cut = true, snd = null, at = 0, A = null, aim = new THREE.Vector3(), fov = 40, gy, spr = 0, wasM = 'ground', done = {}, px = [0, 0, 0], lp = [0, 0, 0], out = { plan: pl, len: pl.len, mates: mates || [] };
+      out.start = function () { try { A = o.audio && o.audio(); if (A && A.ctx.state === 'running') { at = A.ctx.currentTime + 0.06; snd = score(A.ctx, A.master, pl, at); if (A.bus) { A.bus.gain.cancelScheduledValues(0); A.bus.gain.setTargetAtTime(0.3, A.ctx.currentTime, 0.1); } } } catch (e) { snd = null; } };
+      out.step = function (dt) {
+        var err = snd && A.ctx.state === 'running' ? A.ctx.currentTime - at - clock - dt : 0; clock += dt + clamp(err, -0.5 * dt, 0.5 * dt) + (err > 0.25 ? err : 0); if (err > 0.25) cut = true;   // (the picture follows the beat)
+        if (clock >= pl.len) return -1; var i = 0; while (i < pl.shots.length - 1 && clock >= pl.shots[i + 1].b0 * B) i++; if (i !== cur) { cur = i; cut = true; } var s = pl.shots[i]; out.shot = s; out.index = i; return timeAt(s, clock - s.b0 * B); };
+      out.clock = function () { return clock; };
+      // mid = the middle of the rider; t = the moment of the run
+      out.place = function (cam, mid, t, dt) {
+        var s = out.shot, c = s.cam, port = (root.innerHeight || 1) > (root.innerWidth || 1), f = clamp((clock - s.b0 * B) / (s.beats * B), 0, 1), was = cut, k, D, fill, want, p = cam.position, off, lim;
+        lensAt(c, run, C, mid.x, mid.y, mid.z, t, f, lp); k = was || !c.p ? 1 : 1 - Math.exp(-dt * 16);     // (on a tripod the head swings after the rider, a touch late)
+        p.x = lp[0]; p.z = lp[2]; if (was || c.p) p.y = lp[1]; else p.y += (lp[1] - p.y) * (1 - Math.exp(-dt * 14));
+        gy = C.H(p.x, p.z); if (p.y < gy + 0.5) p.y = gy + 0.5;
+        if (was) aim.copy(mid); else { aim.x += (mid.x - aim.x) * k; aim.y += (mid.y - aim.y) * k; aim.z += (mid.z - aim.z) * k; }
+        D = p.distanceTo(mid); fill = (port ? 0.25 : 0.40) * (s.kind === 'pass' ? 0.9 : 1); want = clamp(2 * Math.atan(1.8 / fill / 2 / D) * 57.2958, port ? 11 : 7, port ? 68 : 56); fov = was ? want : fov + (want - fov) * (1 - Math.exp(-dt * 9)); cam.fov = fov; cam.near = 0.3; cam.updateProjectionMatrix();
+        off = aim.distanceTo(mid); lim = 0.38 * D * Math.tan(fov / 114.6) * Math.min(1, cam.aspect || 1); if (off > lim) aim.sub(mid).multiplyScalar(lim / off).add(mid);   // (late, but never so late that he leaves the picture)
+        cam.up.set(0, 1, 0); cam.lookAt(aim); if (c.p) { cam.rotateZ(0.006 * Math.sin(clock * 2.1)); cam.rotateX(0.0022 * Math.sin(clock * 3.3)); } cut = false; return was; };
+      // the view the next shot opens with, in the last half second of this one (or the film's first, before it starts): so that the cut finds its snow already there. -> false when there is nothing to get ready
+      out.ahead = function (cam, aspect) { var i = cur < 0 ? 0 : cur + 1, s = pl.shots[i], t, port = aspect < 1, p, D; if (!s || cur >= 0 && s.b0 * B - clock > 0.5) return false; t = timeAt(s, 0); p = run.originAt(t, K3); lensAt(s.cam, run, C, p[0], p[1] + 0.92, p[2], t, 0, lp); cam.position.set(lp[0], lp[1], lp[2]); D = Math.sqrt(Math.pow(lp[0] - p[0], 2) + Math.pow(lp[1] - p[1] - 0.92, 2) + Math.pow(lp[2] - p[2], 2)); cam.aspect = aspect; cam.fov = clamp(2 * Math.atan(1.8 / (port ? 0.25 : 0.4) / 2 / D) * 57.2958, port ? 11 : 7, port ? 68 : 56); cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(p[0], p[1] + 0.92, p[2]); cam.updateMatrixWorld(); return true; };
+      // the friends as they were at this moment: crew = { mates, draw(dt, on) }
+      out.crew = function (crew, t, fresh) { var L = crew.mates, i, m, tr, r, q; for (i = 0; i < L.length; i++) { m = L[i]; m.on = false; } for (i = 0; i < out.mates.length; i++) { tr = out.mates[i]; m = L[tr.i]; if (!m || out.shot.cam.hide[i]) continue; q = mateAt(tr, t, M3); if (!q) continue; r = tr.run; m.on = true; if (fresh) m.cut = true; m.a.p[0] = m.b.p[0] = q[0]; m.a.p[1] = m.b.p[1] = q[1]; m.a.p[2] = m.b.p[2] = q[2]; r.quatAt(t, m.b.q); m.a.q[0] = m.b.q[0]; m.a.q[1] = m.b.q[1]; m.a.q[2] = m.b.q[2]; m.a.q[3] = m.b.q[3]; m.pose = r.poseAt(t); m.len = m.acc = 0.03; m.fresh = true; } };
+      // the snow the recording does not hold: off the edges in a turn, and the burst of a landing
+      out.snow = function (W, t, dt) {
+        var deep = C.fresh && C.fresh.run > 0.07 && !(C.parkAt && C.parkAt(px[0], -px[2])), kind = deep ? 'powder' : 'carve', m = run.modeAt(t), q = run.originAt(t, px), v = speed(run, t), d = dirAt(run, t), e, g; if (!W || !W.spray) return;
+        if (m === 'ground' && wasM !== 'ground' && !cut) { W.spray([q[0] + d[1] * 0.3, q[1], q[2] - d[0] * 0.3], [d[0] * v * 0.45 + d[1] * 3, 1.5, d[1] * v * 0.45 - d[0] * 3], deep ? 0.5 : 0.24, kind); W.spray([q[0] - d[1] * 0.3, q[1], q[2] + d[0] * 0.3], [d[0] * v * 0.45 - d[1] * 3, 1.5, d[1] * v * 0.45 + d[0] * 3], deep ? 0.5 : 0.24, kind); var key = out.index; if (!done[key]) { done[key] = 1; if (o.land) o.land(); } }
+        if (m === 'ground' && v > 4) { e = dirAt(run, Math.min(run.dur, t + 0.3)); g = d[0] * e[1] - d[1] * e[0]; spr += dt * (5 + 190 * Math.min(0.2, Math.abs(g))); while (spr > 1) { spr -= 1; var so = g > 0 ? 1 : -1, am = clamp(Math.abs(g) * 5, 0.1, 0.8); W.spray([q[0] - d[0] * 0.5, q[1], q[2] - d[1] * 0.5], [d[0] * v * 0.3 + d[1] * so * 3 * am, 1 + am, d[1] * v * 0.3 - d[0] * so * 3 * am], am, kind); } }
+        wasM = m; };
+      out.stop = function () { if (snd) { snd.stop(); if (A.bus) { A.bus.gain.cancelScheduledValues(0); A.bus.gain.setTargetAtTime(1, A.ctx.currentTime, 0.15); A.bus.gain.setValueAtTime(1, A.ctx.currentTime + 1.2); } } snd = null; };   // (the lift, the hill and the crowd step back under the beat, and come back)
+      return out;
+    } };
+  }
+  PARK.EDIT = { B: B, worth: worth, turn: turn, OFFER: OFFER, moments: moments, earned: earned, job: job, plan: plan, lensAt: lensAt, mateAt: mateAt, timeAt: timeAt, score: score, loops: makeLoops }; PARK.createEdit = createEdit;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* ---- replay.js ---- */
 /* Hot Laps: replays (round 16). The whole run is recorded as it is ridden and can be watched afterward like a video: a scrub bar with the
    tricks marked on it, play / pause, half and quarter speed, a step to the previous / next trick, three camera modes, and a key light that
@@ -20725,6 +20909,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     var THREE = host.THREE, doc = root.document, db = store();
     function $(id) { return doc.getElementById(id); }
     var el = { view: $('rp16'), list: $('rp16List') };
+    var film = null, filmEnd = null, edit = null, anew = false, mrec = [], prep = null, seen = {}, lifts = 0, paceH = { plays: [], best: 0 };                              // (round 23.3: the Edit, src/edit.js)
     var rec = null, recInfo = null, lastSimT = -1, acc = 0, recT = 0, offT = 0, wasMode = 'ground', nTricks = 0, tricks = [], crashes = [], full = false;
     var xh = { hour: 12 }, hourNow = 12, relit = true;
     var cur = null;          // what the viewer shows: { run (unpacked), buf, meta, saved (id or null), live (this session's run) }
@@ -20736,7 +20921,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     // ---- recording: called by the page once for every ridden frame (after the rig is posed)
     function begin() {
       var g = host.get();
-      rec = recorder(); lastSimT = -1; acc = STEP; recT = 0; offT = 0; wasMode = 'ground'; nTricks = 0; tricks = []; crashes = []; full = false;
+      rec = recorder(); lastSimT = -1; acc = STEP; recT = 0; offT = 0; wasMode = 'ground'; nTricks = 0; tricks = []; crashes = []; full = false; mrec = [];
       recInfo = { park: g.parkId, name: g.course && g.course.name || '', seed: g.seed || 0, hour: g.hour === null || g.hour === undefined ? 12 : g.hour, gear: g.gear ? JSON.parse(JSON.stringify(g.gear)) : null,
         pivotY: g.skier ? g.skier.pivotY : 0, kind: g.course ? g.course.kind || '' : '', heli: !!g.heli };
       if (cur && cur.live) cur = null;
@@ -20745,7 +20930,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function entry(show2) { ['rp16BtnCard', 'rp16BtnPause'].forEach(function (id) { var b = $(id); if (b && b.hidden !== !show2) b.hidden = !show2; }); } // "Watch replay" on the run card and in Pause: there once there is something to watch
     function sample(v, st) {
       if (!v || !st) return;
-      if (!rec || st.t < lastSimT - 1e-6) begin();
+      if (!rec || anew || st.t < lastSimT - 1e-6) { begin(); anew = false; }
       var dt = lastSimT < 0 ? 0 : Math.min(0.1, st.t - lastSimT); lastSimT = st.t;
       if (full) return;
       var moving = st.mode !== 'ground' || (st.vel && (Math.abs(st.vel[0]) + Math.abs(st.vel[1]) + Math.abs(st.vel[2])) > 0.05);
@@ -20762,8 +20947,13 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       acc = acc >= 2 * STEP ? 0 : acc - STEP;
       var hr = host.get().hour; xh.hour = hr === null || hr === undefined ? 12 : hr;
       rec.add(recT, v.origin, v.q, v.pose, st.mode, xh);                                      // (the hour moves through a run when the time of day is Live)
+      if (host.crew && !recInfo.heli) sampleCrew(v.origin);
       if (rec.frames === 16) entry(true);
       if (recT >= MAXT) full = true;
+    }
+    function sampleCrew(o) { // (round 24) the friends ride along in the film: each every other sample, and only while near
+      var c = host.crew(), L = c && c.mates, i, m; if (!L) return; i = rec.frames % L.length; m = L[i];
+      if (!m.on || !m.pose || Math.abs(m.b.p[0] - o[0]) > 45 || Math.abs(m.b.p[2] - o[2]) > 45) return; if (!mrec[i]) mrec[i] = recorder(); mrec[i].add(recT, m.b.p, m.b.q, m.pose, m.sim.state.mode);
     }
     function liveMeta() {
       var g = host.get(), st = g.sim ? g.sim.state : null, best = null, i, m = {}, k;
@@ -20783,13 +20973,36 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var buf = rec.pack(liveMeta());
       return show({ run: unpack(buf), buf: buf, saved: cur && cur.live && cur.frames === rec.frames ? cur.saved : null, live: true, frames: rec.frames });
     }
+    // round 24: the lap just ridden as a film (src/edit.js). boarded() at every lift, then readyFilm() a frame at a time while he sits: 0 not yet, 1 play it, 2 ready behind the Film button, -1 nothing in this lap to show
+    function boarded() { lifts++; prep = null; }
+    function readyFilm() {
+      if (prep === -1) return -1; var g = host.get(), i, r, h, A;
+      if (!prep) { if (on || busy || !hasRun() || !PARK.EDIT || !PARK.createEdit || recInfo.heli || !tricks.some(function (k) { return k.points >= PARK.EDIT.OFFER; })) { prep = -1; return -1; } prep = { buf: rec.pack(liveMeta()), mates: [], m: 0, frames: rec.frames, state: 0 }; prep.run = unpack(prep.buf); return 0; }
+      if (prep.state) return prep.state;
+      if (prep.m < mrec.length) { i = prep.m++; r = mrec[i]; if (r && r.frames > 5) prep.mates.push({ i: i, run: unpack(r.pack({})) }); return 0; }
+      if (!prep.job) { prep.job = PARK.EDIT.job(prep.run, prep.run.meta.tricks, g.course, prep.mates, (root.innerHeight || 1) > (root.innerWidth || 1)); if (!prep.job || prep.job.best[0].points < PARK.EDIT.OFFER) { prep = -1; return -1; } return 0; }
+      if (!prep.job.plan) { prep.job.step(); return 0; }
+      A = host.audio && host.audio(); if (A && !PARK.EDIT.loops(A.ctx, 2)) return 0;
+      h = prep.job.best[0].points; if (!edit) edit = PARK.createEdit({ THREE: THREE, audio: host.audio, land: host.land }); if (!prep.film) { prep.film = edit.film(prep.run, prep.job.plan, g.course, prep.mates); prep.warm = 0; }
+      if (prep.warm++ < 14) { ahead(prep.film); return 0; }
+      prep.state = PARK.EDIT.earned(prep.job.best, seen) && PARK.EDIT.turn(lifts, h, paceH) ? 1 : 2; if (prep.state === 1) paceH.plays.push(lifts); paceH.best = Math.max(paceH.best, h); return prep.state;
+    }
+    var cam2 = null; function ahead(f) { var g = host.get(), c = host.camera; if (!g.world || !g.world.warm) return; if (!cam2) cam2 = new THREE.PerspectiveCamera(50, 1, c.near, c.far); cam2.near = c.near; cam2.far = c.far; if (f.ahead(cam2, c.aspect)) g.world.warm(cam2, 2); }   // (before the picture's own world.update)
+    // plays it; done() when it has ended or was tapped away
+    function openFilm(lap, done) {
+      if (on || busy || !prep || prep === -1 || !prep.state) return false; var g = host.get(), pl = prep.job.plan, run = prep.run, k, c = host.camera;
+      seen[pl.hero.name] = Math.max(seen[pl.hero.name] || 0, pl.hero.points); run.meta.score = lap && lap.score || 0; show({ run: run, buf: prep.buf, saved: null, live: true, frames: prep.frames, film: true });
+      film = prep.used ? edit.film(run, pl, g.course, prep.mates) : prep.film; prep.used = true; film.start(); filmEnd = done; k = host.crew && host.crew(); film.was = k ? k.mates.map(function (m) { return { on: m.on, pose: m.pose, acc: m.acc, len: m.len, ap: m.a.p.slice(), aq: m.a.q.slice(), bp: m.b.p.slice(), bq: m.b.q.slice() }; }) : null;
+      camMode = 'film'; if (host.holder) host.holder.visible = true; doc.body.classList.add('rpfilm'); txt(ui.cap, ''); ui.cap.__on = false; ui.cap.classList.remove('show'); return true;
+    }
+    function endFilm() { if (!film) return; film.stop(); var k = host.crew && host.crew(), w = film.was, W = host.get().world; if (k) { k.view.hide(); if (w) k.mates.forEach(function (m, i) { var q = w[i], j; if (!q) return; m.on = q.on; m.pose = q.pose; m.acc = q.acc; m.len = q.len; m.cut = true; m.fresh = false; for (j = 0; j < 4; j++) { if (j < 3) { m.a.p[j] = q.ap[j]; m.b.p[j] = q.bp[j]; } m.a.q[j] = q.aq[j]; m.b.q[j] = q.bq[j]; } }); } if (W && W.people) W.people.clear = null; if (W) { W.key = 0; if (W.relight) W.relight(); } film = null; doc.body.classList.remove('rpfilm'); camMode = 'follow'; }
     function show(c, from) {
       var g = host.get();
       cur = c; cur.meta = c.run.meta; hourNow = typeof cur.meta.hour === 'number' ? cur.meta.hour : 12; on = true; playing = true; t = from || 0; shownT = -1; rate = 1; airSlow = false; camMode = 'follow'; zoom = 1; needSnap = true; drag = null; scrub = null;
       keep = { fov: host.camera.fov, near: host.camera.near, ring: host.ring ? host.ring.visible : false, gearShown: false };
       if (host.ring) host.ring.visible = false;
       if (!light) { light = new THREE.PointLight(0xfff3e2, 0, 16, 1.4); light.name = 'replayKey'; }
-      host.scene.add(light);
+      if (!c.film) host.scene.add(light);   // (a light more or less makes every lit material compile again: the film does without)
       if (cur.meta.gear && g.gear && host.showGear && JSON.stringify(cur.meta.gear) !== JSON.stringify(g.gear)) { host.showGear(cur.meta.gear); keep.gearShown = true; }
       markers(); doc.body.classList.add('rp16on'); el.view.classList.add('show'); el.view.setAttribute('aria-hidden', 'false');
       txt(ui.title, (cur.meta.name || 'Replay') + (cur.meta.score ? '  ·  ' + host.num(cur.meta.score) : ''));
@@ -20798,7 +21011,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       return true;
     }
     function close() {
-      if (!on) return;
+      if (!on) return; var early = !!film && film.clock() < film.len - 0.05; endFilm(); var fe = filmEnd; filmEnd = null;
       videoStop(true);
       on = false; playing = false; el.view.classList.remove('show'); el.view.setAttribute('aria-hidden', 'true'); doc.body.classList.remove('rp16on');
       if (light && light.parent) light.parent.remove(light);
@@ -20808,6 +21021,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var back = cur && cur.back; if (cur && !cur.live) cur = null;
       if (back) { busy = true; veil('Loading'); setTimeout(function () { try { host.loadPark(back.park, back.seed); } catch (e) {} busy = false; veil(''); host.restore(keep.ring); openList(); }, 30); }
       else host.restore(keep.ring);
+      if (fe) fe(early);
     }
     function markers() {
       var T = cur.meta.tricks || [], Cr = cur.meta.crashes || [], d = Math.max(0.1, cur.run.dur), h = '', i;
@@ -20825,6 +21039,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     }
     function toggle() { if (!playing && t >= cur.run.dur - 0.02) { t = 0; needSnap = true; } playing = !playing; sync(); }
     function sync() {
+      if (film) { var fs = film.shot, fc = fs && fs.name && !fs.again && t > fs.b - 0.3 * (fs.b - fs.a) ? fs.name : ''; txt(ui.cap, fc); if (ui.cap.__on !== !!fc) { ui.cap.__on = !!fc; ui.cap.classList.toggle('show', !!fc); } return; }
       var d = Math.max(0.1, cur.run.dur), f = clamp(t / d, 0, 1), T = cur.meta.tricks || [], i, cap = '';
       ui.fill.style.width = (f * 100).toFixed(2) + '%'; ui.thumb.style.left = (f * 100).toFixed(2) + '%';
       ui.bar.setAttribute('aria-valuenow', String(Math.round(t * 10) / 10)); ui.bar.setAttribute('aria-valuemax', String(Math.round(d * 10) / 10));
@@ -20848,6 +21063,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       if (L.sun && B.sSet !== null && L.sun.intensity === B.sSet) L.sun.intensity = B.s;
       B.h = B.hSet = B.s = B.sSet = null;
     }
+    var FILMLIGHT = 1.6;   // (the lamps of a night shoot: they fall on people and things, the snow and the trees keep their own night)
     function center(tt, out) { // the middle of the body at time tt (the rig's origin is at its feet)
       var R = cur.run; R.originAt(tt, o3); R.quatAt(tt, q4); qA.set(q4[0], q4[1], q4[2], q4[3]); out.set(0, 0.92, 0).applyQuaternion(qA); out.x += o3[0]; out.y += o3[1]; out.z += o3[2]; return out;
     }
@@ -20880,7 +21096,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function frame(dt) {
       if (!on || !cur) return;
       var g = host.get(), R = cur.run, st, pose, o, was = t;
-      if (playing && !scrub) {
+      if (film) { st = film.step(dt); if (st < 0) { close(); return; } if (st < t || st - t > 0.5) needSnap = true; t = st; }
+      else if (playing && !scrub) {
         st = rate * (airSlow && R.modeAt(t) === 'air' ? 0.4 : 1);
         t += dt * st; if (t >= R.dur) { t = R.dur; playing = false; }
       }
@@ -20890,10 +21107,11 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         if (g.skier) { if (needSnap || !(t > shownT) || t - shownT > 0.25) { if (g.skier.snap) g.skier.snap(pose); else g.skier.update(pose, 0); } else g.skier.update(pose, t - shownT); }
         host.placeSkier({ origin: o, q: q4 }); needSnap = false; shownT = t; lastPose = pose; sync();
       }
-      placeCamera();
+      if (film) { center(t, vA); var fc = film.place(host.camera, vA, t, dt), ck = host.crew && host.crew(); if (g.world && g.world.people) g.world.people.clear = film.shot.cam.lines; if (g.world) g.world.key = 2.6; if (fc && g.world && g.world.settle) g.world.settle(host.camera); film.snow(g.world, t, dt); if (ck) { film.crew(ck, t, fc); ck.view.update(dt, host.camera, null); } } else placeCamera();
       if (g.world) {
+        if (film && !fc) ahead(film);
         if (g.world.setTime) g.world.setTime(hourNow);
-        lift(relit ? 1 + 0.9 * night() : 1);
+        lift(film ? 1 + FILMLIGHT * night() : relit ? 1 + 0.9 * night() : 1);
         try { g.world.update(playing ? dt : 0, host.camera, [o3[0], o3[1], o3[2]]); if (g.world.shadow) { qA.set(q4[0], q4[1], q4[2], q4[3]); vB.set(0, 0, -1).applyQuaternion(qA); g.world.shadow(o3[0], o3[1] + 0.9, o3[2], Math.atan2(-vB.x, -vB.z), 0); } } catch (e) {}
       }
       if (!(root.__park && root.__park.noRender)) host.renderer.render(host.scene, host.camera);                 // (the tests step without drawing)
@@ -21018,16 +21236,18 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       // the picture: one finger drags the view round the rider (Free), two fingers or the wheel move it in and out
       var pts = {}, np = 0, pinch = 0;
       function gap() { var k = Object.keys(pts); return k.length < 2 ? 0 : Math.sqrt(Math.pow(pts[k[0]].x - pts[k[1]].x, 2) + Math.pow(pts[k[0]].y - pts[k[1]].y, 2)); }
-      ui.stage.addEventListener('pointerdown', function (e) { if (!on) return; e.preventDefault(); pts[e.pointerId] = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false }; np = Object.keys(pts).length; pinch = gap(); try { ui.stage.setPointerCapture(e.pointerId); } catch (er) {} });
+      ui.stage.addEventListener('pointerdown', function (e) { if (!on) return; e.preventDefault(); if (film) { if (film.clock() < 0.5) return; close(); doc.body.classList.add('rpleft'); setTimeout(function () { doc.body.classList.remove('rpleft'); }, 400); return; }   // (one touch leaves a film, at once; not in its first half second, when the thumb may still be busy with the lift)
+        pts[e.pointerId] = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false }; np = Object.keys(pts).length; pinch = gap(); try { ui.stage.setPointerCapture(e.pointerId); } catch (er) {} });
       ui.stage.addEventListener('pointermove', function (e) {
         var p = pts[e.pointerId], dx, dy, g2; if (!p || !on) return;
         dx = e.clientX - p.x; dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
         if (!p.moved && Math.abs(p.x - p.x0) + Math.abs(p.y - p.y0) < 8) return; p.moved = true;
+        if (film) return;
         if (np >= 2) { g2 = gap(); if (pinch > 0 && g2 > 0) zoom = clamp(zoom * pinch / g2, 0.55, 3.2); pinch = g2; return; }
         if (camMode !== 'orbit') { camMode = 'orbit'; sync(); }
         yaw -= dx * 0.008; pitch = clamp(pitch + dy * 0.006, -0.15, 1.35);
       });
-      function stageUp(e) { var p = pts[e.pointerId]; if (!p) return; delete pts[e.pointerId]; np = Object.keys(pts).length; pinch = gap(); if (!p.moved && e.type === 'pointerup' && np === 0) toggle(); } // a tap on the picture: play / pause
+      function stageUp(e) { var p = pts[e.pointerId]; if (!p) return; delete pts[e.pointerId]; np = Object.keys(pts).length; pinch = gap(); if (!p.moved && e.type === 'pointerup' && np === 0) { if (!film) toggle(); } } // a tap on the picture: play / pause
       ui.stage.addEventListener('pointerup', stageUp); ui.stage.addEventListener('pointercancel', stageUp);
       ui.stage.addEventListener('wheel', function (e) { if (!on) return; e.preventDefault(); zoom = clamp(zoom * (e.deltaY > 0 ? 1.1 : 0.91), 0.55, 3.2); }, { passive: false });
       // keys (before the page's own, which would un-pause the run behind the viewer)
@@ -21035,6 +21255,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         if (!on && !el.list.classList.contains('show')) return;
         e.stopImmediatePropagation();
         if (!on) { if (e.code === 'Escape') closeList(); return; }
+        if (film) { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'KeyP') { e.preventDefault(); if (film.clock() >= 0.5) close(); } return; }
         if (e.code === 'Escape') { if (ui.ask.classList.contains('show')) confirmOff(); else closeAny(); }
         else if (e.code === 'Space' || e.code === 'KeyK') { e.preventDefault(); toggle(); }
         else if (e.code === 'ArrowLeft') { e.preventDefault(); seek(t - (e.shiftKey ? 1 : STEP)); }
@@ -21058,6 +21279,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     return {
       ok: bound, begin: begin, sample: sample, frame: frame,
       get on() { return on; }, get busy() { return busy; }, get listOpen() { return !!el.list && el.list.classList.contains('show'); },
+      film: openFilm, ready: readyFilm, boarded: boarded, fresh: function () { anew = true; }, forget: function () { seen = {}; paceH = { plays: [], best: 0 }; }, pace: function () { return paceH; }, get showing() { return film; },
       hasRun: hasRun, open: openLive, close: closeAny, openList: openList, closeList: closeList, playSaved: playSaved,
       // for the tests and the page
       state: function () { return { on: on, playing: playing, t: t, dur: cur ? cur.run.dur : 0, rate: rate, cam: camMode, airSlow: airSlow, saved: cur ? cur.saved : null, frames: rec ? rec.frames : 0, bytes: rec ? rec.bytes : 0, tricks: cur ? cur.meta.tricks : tricks, zoom: zoom, night: cur ? night() : 0, light: light ? light.intensity : 0 }; },
@@ -31772,6 +31994,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function settle(camera) { // (round 19) after a cut to another part of the mountain: the patches this view needs, now, without baking anything again
       var n = 0, was = opts.lodMs, b0 = -1; opts.lodMs = 0; while (b0 !== builtCount && n++ < 24) { b0 = builtCount; update(0, camera, null); } update(0, camera, null); opts.lodMs = was;
     }
+    function warm(camera, ms) { var was = opts.lodMs; opts.lodMs = ms; update(0, camera, null); opts.lodMs = was; }   // (round 24) a little of what a cut to this view will need; the picture's own update() must follow in the same frame
     function dispose() {
       if (camObj && camFar) { camObj.far = camFar; camObj.near = camNear; camObj.updateProjectionMatrix(); }
       if (group.parent) group.parent.remove(group);
@@ -31783,7 +32006,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     var view = { raised: raised, lift: 0, upFn: GFX ? UP_FN : '', upK: function (X, Z) { var a, b, d = 99, P = U.pkR ? U.pkR.value : []; for (a = 0; a < P.length; a++) { b = P[a]; d = Math.min(d, Math.max(Math.abs(X - b.x) - b.y, b.z - Z, Z - b.w)); } return smooth(0, 18, d); }, snowMaterial: snowMaterial, THREE: THREE, R: R, low: LOW, group: group, rangeG: rangeG, uniforms: U, stats: stats, levels: levels, textures: allTex, tN: tN,
       setFrame: setFrame, toRange: toRange, toScene: toScene, dirToRange: dirToRange, dirToScene: dirToScene, frameOf: function () { return frame; },
       setTime: setTime, get time() { return hourNow; }, get day() { return day; }, defaultHour: 8.2,
-      update: update, prewarm: prewarm, settle: settle, edge: edge, bakeStep: bakeStep, baked: function () { return bakeRow >= AN && aoRow >= BN; }, dispose: dispose, hooks: hooks,
+      update: update, prewarm: prewarm, settle: settle, warm: warm, edge: edge, bakeStep: bakeStep, baked: function () { return bakeRow >= AN && aoRow >= BN; }, dispose: dispose, hooks: hooks,
       setMaxLevel: function (n) { maxLevel = clamp(n, 4, NLEV - 1); }, lights: { hemisphere: hemi, sun: sunLight }, background: background, theme: themeInfo, camR: camR, fogFn: FOG_FN, snowLightFn: SNOW_LIGHT,
       setWeather: setWeather, cloudShade: cloudShade, cloudFn: CLOUD, sunK: 1, tF: tF, frustum: frustum };
     setFrame(null); setTime(hourNow);
@@ -36871,7 +37094,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     Object.defineProperty(own, 'normal', { value: function (x, z, h) { return C.normal(x + p.x, z - p.s, h); } });
     var mk = {}, mq; for (mq in p.course.marks) mk[mq] = p.course.marks[mq]; if (mk.arch !== undefined) mk.finish = mk.arch; Object.defineProperty(own, 'marks', { value: mk });   // (the renderer reads the out-run's end as the finish: see worldCourse in main.js)
     var w = PARK.createWorld(THREE, own, { quality: LOW ? 'low' : 'high', embed: true }), G = w.grid, g = new THREE.Group(), mat = view.snowMaterial();
-    w.group.position.set(p.x, p.y, -p.s); g.add(w.group);
+    w.group.position.set(p.x, p.y, -p.s); g.add(w.group); (C.mountain.posts = C.mountain.posts || {})[p.id] = (w.posts || []).map(function (q) { return [q[0] + p.x, q[1] - p.s, q[2], q[3] + p.y, q[4] + p.y]; });
     // (round 22) what stands in the park in the Mountain's own light: steel is steel (it mirrors the sky over the snow), painted parts are satin, the rest is matt; sun, shadows and air as on the hill
     var GFX = PARK.MTNGFX, off = [p.x, p.y, -p.s + OZ]; w.group.traverse(function (o3) { var su = { parkSteel: [0.26, 0.85], parkFeatures: [0.42, 0.05], parkProps: [0.70, 0] }[o3.name]; if (!o3.isMesh || !su) return; var om = o3.material; o3.material = GFX.solidMaterial(THREE, view, { side: THREE.DoubleSide, off: off, surface: su, lin: true }); if (om.dispose) om.dispose(); });
     var ci = [], ri = [], i, j, sEnd = p.s1 - p.s + 13, xEnd = p.edge + 9.5;
@@ -37013,11 +37236,14 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     var c0 = new THREE.Vector3();
     W.update = function (dt, camera, focus) {
       if (stage < 4) return; clock += dt; if (storm) { storm.step(dt); stormV.update(dt, camera, focus); } view.update(dt, camera, focus); var i;
-      if (focus) headLight.position.set(focus[0] + 3, focus[1] + 11, focus[2] + 9); if (focus) forest.rider.set(focus[0], focus[1] + 0.9, focus[2] + OZ); forest.refresh(camera, dt); for (i = 0; i < parks.length; i++) { parks[i].update(view.camR); parks[i].world.flagTime.value = clock; }
+      if (focus && W.key) { var kx = camera.position.x - focus[0], kz = camera.position.z - focus[2], kl = Math.sqrt(kx * kx + kz * kz) || 1; headLight.position.set(focus[0] + (kx * 5 - kz * 2.5) / kl, focus[1] + 4.5, focus[2] + (kz * 5 + kx * 2.5) / kl); headLight.intensity = W.key * view.day.night; }   // (round 24: a film's key light: the same lamp, beside the lens instead of up the hill)
+      else if (focus) headLight.position.set(focus[0] + 3, focus[1] + 11, focus[2] + 9); if (focus) forest.rider.set(focus[0], focus[1] + 0.9, focus[2] + OZ); forest.refresh(camera, dt); for (i = 0; i < parks.length; i++) { parks[i].update(view.camR); parks[i].world.flagTime.value = clock; }
       if (people) people.update(dt, view.camR, focus, W.me); if (lifts) lifts.update(dt, view.camR); if (people) people.finish(); dress.update(view.camR); if (jibs) jibs.update(view.camR);
-      dayT -= dt; if (dayT <= 0) { dayT = 0.6; var D = view.day, kd = D.keyDir, dim = clamp(0.62 + 0.38 * smooth(-9, 6, D.el), 0, 1) * (storm ? 1 - 0.14 * storm.over : 1); headLight.intensity = 1.35 * D.night; for (i = 0; i < parks.length; i++) if (parks[i].world.group.visible) parks[i].world.setDay(dim, kd); }
+      dayT -= dt; if (dayT <= 0) { dayT = 0.6; var D = view.day, kd = D.keyDir, dim = clamp(0.62 + 0.38 * smooth(-9, 6, D.el), 0, 1) * (storm ? 1 - 0.14 * storm.over : 1); if (!W.key) headLight.intensity = 1.35 * D.night; for (i = 0; i < parks.length; i++) if (parks[i].world.group.visible) parks[i].world.setDay(dim, kd); }
     };
     W.prewarm = function (camera) { if (stage < 4) return; view.prewarm(camera); forest.refresh(camera, 1, true); };
+    W.relight = function () { dayT = 0; };
+    W.warm = function (camera, ms) { if (stage === 4) view.warm(camera, ms); };
     W.settle = function (camera) { if (stage < 4) return; view.settle(camera); forest.refresh(camera, 1, true); };
     W.clearTracks = function () { view.breakTrack(); };
     W.stats2 = function () { var p = 0; parks.forEach(function (q) { p += q.state.tris; }); return { terrain: view.stats.terrainTriangles, edges: view.stats.edgeTriangles, trees: forest ? forest.tris() : 0, treeN: forest ? forest.counts() : 0, parks: p, dress: dress ? dress.tris : 0, jibs: jibs ? jibs.tris : 0, lifts: lifts ? lifts.tris() : 0, people: people ? people.tris() : 0, peopleN: people ? people.counts() : 0 }; };
@@ -37364,6 +37590,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       function push(x, y, z, ref, s2) { var ex = x - cx, ey = y - cy, ez = z - cz, dd = ex * ex + ey * ey + ez * ez; if (dd > FARD * FARD) return; var box = live && Math.abs(x - sc.x) < sc.z && Math.abs(z + OZ - sc.y) < sc.z; sph.center.set(x, y + 0.9, z + OZ); sph.radius = 1.6; if (!view.frustum.intersectsSphere(sph) && !(box && dd < 1600)) return; order.push({ d: dd, a: ref, s: s2 }); }
       for (q = 0; q < N; q++) { if (A.near[q]) push(A.x[q], A.y[q], A.z[q], q, null); else if (Math.abs(A.x[q] - cx) < FARD && Math.abs(A.z[q] - cz) < FARD) { if ((q + frameN) % 4 === 0 || !A.y[q]) A.y[q] = C.H(A.x[q], A.z[q]); push(A.x[q], A.y[q], A.z[q], q, null); } }
       for (q = 0; q < still.length; q++) if (Math.abs(still[q].x - cx) < FARD && Math.abs(still[q].z - cz) < FARD) push(still[q].x, still[q].y, still[q].z, -1, still[q]);
+      if (api.clear) clearLines(api.clear); else goneL = null;
       order.sort(function (p, r) { return p.d - r.d; });
       for (q = 0; q < order.length; q++) { var o = order[q], hi = nHi < HI - 4 && o.d < HID * HID, x, y, z, inBox;
         if (o.s) { var s3 = o.s, sw = 0.05 * Math.sin(clock * 0.9 + s3.ph); x = s3.x; y = s3.y; z = s3.z; if (hi) { nHi++; figure(x, y, z, s3.yaw + sw * 0.6, 0, sw * 0.4, 0.05, sw, 1, s3.board, s3.look, s3.size, s3.foot); } else if (nLo < LOCAP) { nLo++; smallFig(M.fStand, x, y, z, s3.yaw, 0, 0, s3.look, s3.size); } }
@@ -37378,6 +37605,12 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     }
     // on the lifts: called for every carrier near by, after update()
     var nSeat = 0, seatHi = 0, sent = false, LIFTN = {}; MT.lifts.forEach(function (l, li) { LIFTN[l.id] = li; });
+    var gone = {}, goneL = null;
+    function clearLines(L) { // (round 24: a film is being shown) L = [[lens x, z, rider x, z], ...], a new list with every cut. At the cut whoever moves near one of these lines is left out for the whole shot, so nobody skis in between or blinks out; whoever stands in one is left out too
+      var cutNow = L !== goneL, i, o, x, z, r, k, q, dx, dz, f, id; if (cutNow) { goneL = L; gone = {}; }
+      for (i = order.length - 1; i >= 0; i--) { o = order[i]; id = o.s ? -1 : o.a; if (id >= 0 && gone[id]) { order.splice(i, 1); continue; } x = o.s ? o.s.x : A.x[id]; z = o.s ? o.s.z : A.z[id]; r = o.s || A.v[id] < 0.8 || !cutNow ? 2 : 17;
+        for (k = 0; k < L.length; k++) { q = L[k]; dx = q[2] - q[0]; dz = q[3] - q[1]; f = clamp(((x - q[0]) * dx + (z - q[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.pow(q[0] + dx * f - x, 2) + Math.pow(q[1] + dz * f - z, 2) < (f < 0.4 && r < 4.5 ? 20 : r * r)) { if (id >= 0) gone[id] = 1; order.splice(i, 1); break; } } }
+    }
     function onCarrier(l, num, side, tc, yaw, sy, dq, d, len) {
       if (side < 0 || l.kind === 'gondola' || d < 7 || d > len - 9) return; var li = LIFTN[l.id], mine = api.mine && api.mine.id === l.id && (Math.abs(api.mine.d - d) < 4 || Math.abs((api.mine.d2 === undefined ? -99 : api.mine.d2) - d) < 4), s, c = Math.cos(yaw), sn = Math.sin(yaw), k2, hi = dq < 46 * 46 && seatHi < HI - 1;
       if (l.kind === 'tbar') { if (mine || hsh(li, num, 7) > 0.62) return; var lk = Math.floor(hsh(li, num, 3) * 65000), bd = hsh(li, num, 5) < 0.3 ? 1 : 0, x = tc.x, z = tc.z, y = C.H(x, z), y1 = C.H(x - sn * 0.9, z - c * 0.9), pt = Math.atan((y1 - y) / 0.9); if (hi) { seatHi++; figure(x, y, z, yaw, pt, 0, 0.12, 0.1, 0, bd, lk, 1, false); } else smallFig(bd ? M.fSnb : M.fSki, x, y, z, yaw, pt, 0, lk, 1); return; }
@@ -37385,7 +37618,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       stats[3] = nSeat;
     }
     function finish() { for (var q = 0; q < parts.length; q++) { var m = parts[q]; m.visible = m.count > 0; if (!m.count) continue; m.instanceMatrix.updateRange.count = m.count * 16; m.instanceColor.updateRange.count = m.count * 3; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } shM.visible = shM.count > 0; shM.instanceMatrix.updateRange.count = shM.count * 16; shM.instanceMatrix.needsUpdate = true; }
-    var api = { crew: null, around: around, mine: null, bump: null, agents: A, still: still, paths: paths, update: update, onCarrier: onCarrier, finish: finish,
+    var api = { clear: null, crew: null, around: around, mine: null, bump: null, agents: A, still: still, paths: paths, update: update, onCarrier: onCarrier, finish: finish,
       warp: function (x, z) { for (var a = 0; a < N; a++) if (Math.abs(A.x[a] - x) < 14 && A.z[a] < z + 6 && A.z[a] > z - 26) anywhere(a); },
       tris: function () { var t = shM.count * 2, q; for (q = 0; q < parts.length; q++) t += parts[q].count * parts[q].tri * (parts[q].castShadow && view.uniforms.shK && view.uniforms.shK.value > 0.5 ? 2 : 1); return Math.round(t); }, counts: function () { return stats.slice(); },
       dispose: function () { parts.concat([shM]).forEach(function (m) { view.rangeG.remove(m); m.geometry.dispose(); if (m.dispose) m.dispose(); }); solid.dispose(); shM.material.dispose(); } };
@@ -37784,7 +38017,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function nearest(x, s, r) { var b = null, bd = r, i, k, l, bs; for (i = 0; i < MT.lifts.length; i++) { l = MT.lifts[i]; bs = boards(l); for (k = 0; k < bs.length; k++) { var q = l.stations[bs[k]], d = Math.sqrt(Math.pow(q.x - x, 2) + Math.pow(q.s - s, 2)); if (d < bd) { bd = d; b = { l: l, i: bs[k], d: d }; } } } return b; }
     function board(l, i) {
       var S = o.sim(), lap = S.newLap(); if (lap.score > 0) { var bst = o.best(lap.score); o.note('Lap ' + o.num(lap.score) + (lap.score >= bst ? ' · your best' : ' · best ' + o.num(bst)), 2.6); }
-      var F = W.lifts, d0 = i ? l.segs[0].len + 6 : l.kind === 'tbar' ? 1 : 5; F.start(l, d0); ride = { l: l, d0: d0, t: 0, v: 0, phase: 0, end: F.length(l) - (l.kind === 'tbar' ? 1.5 : 6), cut: false, sway: 0, cam: false, i: i, look: 0, lookV: 0 };
+      var F = W.lifts, d0 = i ? l.segs[0].len + 6 : l.kind === 'tbar' ? 1 : 5; F.start(l, d0); ride = { l: l, d0: d0, t: 0, v: 0, phase: 0, end: F.length(l) - (l.kind === 'tbar' ? 1.5 : 6), cut: false, sway: 0, cam: false, i: i, look: 0, lookV: 0, lap: lap }; o.boarded(); filmB.hidden = true;
       left = null; hideBtn(); o.setMode(mode); o.buzz(12); $('rideLbl').textContent = l.name; $('ride').classList.add('show'); setBar(0); o.blink();
     }
     function setBar(f) { $('rideBar').style.transform = 'scaleX(' + (Math.round(f * 200) / 200) + ')'; }
@@ -37823,10 +38056,19 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         if (!r.cam) { camP.copy(V3); camL.set(P.x, hy, P.z); r.cam = true; } else { var k = 1 - Math.exp(-dt * 7); camP.x += (V3.x - camP.x) * k; camP.y += (V3.y - camP.y) * k; camP.z += (V3.z - camP.z) * k; camL.x = P.x; camL.y += (hy - camL.y) * k; camL.z = P.z; }
         o.setFov(port ? 66 : 54); o.camera.position.copy(camP); o.camera.up.set(0, 1, 0); o.camera.lookAt(camL.x, camL.y, camL.z);
         if (r.settle) { r.settle = false; W.settle(o.camera); }
+        if (r.fill) { r.fill--; W.warm(o.camera, 3); }   // (back from a film: the snow of this view comes in over a few frames, behind the blink)
+        if (r.lap && r.t > 0.5 && !r.skip && !r.film) { r.film = o.ready(); if (r.film) o.fresh(); }   // (round 24: the film of the lap is made ready, a little every frame)
         W.update(dt, o.camera, [P.x, P.gy, P.z]); setBar(clamp(((r.full || len) - Math.max(0, togo)) / (r.full || len), 0, 1));
+        // round 24: once he is seated, a lap that earned it comes back as a film (src/edit.js), made ready a little every frame; one that is not played by itself waits behind the Film button
+        if (r.lap && !r.skip) { var fk = r.film; if (fk < 0) r.lap = null; else if (fk === 2) { var fb = !!r.shown || togo < 12; if (filmB.hidden !== fb) filmB.hidden = fb; } else if (fk === 1 && r.t > 1.7 && showFilm()) return true; }
         if (togo < 0.6 || r.skip) finish(); return true;
       } };
     function skip() { if (ride) ride.skip = true; }
+    function showFilm() { // when it ends the lift is nearly at the top; left early (a touch, a pause) the lift goes on from where it was, and the button is back
+      var r = ride; if (!r || !r.lap || !(r.film > 0)) return false; var F = W.lifts, l = r.l, tb = l.kind === 'tbar';
+      if (!o.film(r.lap, function (early) { if (ride !== r) return; r.cam = false; r.fill = 3; o.blink(); if (early) { r.shown = false; return; } var L2 = tb ? 20 : 42, had = r.full || r.end - r.d0; if (r.end - (r.d0 + F.move(l)) > L2) { F.start(l, r.end - L2); r.d0 = r.end - L2; r.full = had; r.cut = true; } r.t = Math.max(r.t, 12); })) return false;
+      r.film = 2; filmB.hidden = true; r.shown = true; o.blink(); return true; }
+    var filmB = $('btnFilm'); o.tap('btnFilm', function () { showFilm(); });
 
     // ================================================================ the trail map
     var cv = $('mtnCanvas'), g = cv.getContext('2d'), bg = null, sel = null, vw = { k: 1, x: 0, y: 0 }, X0 = -1480, X1 = 1500, S0 = -70, S1 = 4400, items = [], open = false, cssW = 0, cssH = 0, dpr = 1, minK = 0.1;
@@ -37878,7 +38120,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     }
     function openMap() { if (!C || open || loading) return; if (ride) return; open = true; o.pause(true); map.classList.add('show'); if (!bg) bg = backdrop(); fit(); var s = o.sim().state; if (!openMap.was) { vw.k = cssW > cssH ? cssW / (X1 - X0) * 0.62 : minK; openMap.was = true; } vw.x = s.pos[0] - cssW / vw.k / 2; vw.y = -s.pos[2] - cssH / vw.k / 2; select(null); }
     function closeMap() { if (!open) return; open = false; map.classList.remove('show'); o.pause(false); }
-    function place(id) { var d = MT && MT.dropFor(id); if (!d) return null; var S = o.sim(); if (ride) { o.setMode(null); } S.newLap(); var r = S.placeAt(d.x, d.s, d.dx, d.ds, 0); o.started(); cut(); left = nearest(d.x, d.s, 26); if (left) left = { l: left.l }; return r; }
+    function place(id) { var d = MT && MT.dropFor(id); if (!d) return null; var S = o.sim(); if (ride) { o.setMode(null); } S.newLap(); o.fresh(); var r = S.placeAt(d.x, d.s, d.dx, d.ds, 0); o.started(); cut(); left = nearest(d.x, d.s, 26); if (left) left = { l: left.l }; return r; }
     function go() { if (!sel) return; var it = sel; closeMap(); if (it.kind === 'lift') { place(it.id); board(it.o, 0); } else place(it.id); }
     // drag, pinch, wheel, tap
     var pts = {}, moved = 0, pinch = 0; function np() { return Object.keys(pts).length; }
@@ -37897,7 +38139,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     return {
       attach: function (c, w) { C = c; W = w; MT = c.mountain; bg = null; near = left = null; ride = null; openMap.was = false; loading = !w.ready(); load.classList.toggle('show', loading); if (loading) $('mtnBar').style.transform = 'scaleX(0)'; buildItems(); },
       detach: function () { if (ride) o.setMode(null); if (open) { open = false; map.classList.remove('show'); } hideBtn(); C = W = MT = null; tC = {}; tMem = {}; trail.classList.remove('show'); doc.body.classList.remove('trailon'); loading = false; load.classList.remove('show'); },
-      tick: tick, openMap: openMap, closeMap: closeMap, mapOpen: function () { return open; }, riding: function () { return !!ride; }, ride: function () { return ride; }, skip: skip, place: place, board: function (id, i) { var l = MT.lifts.filter(function (q) { return q.id === id; })[0]; if (l) board(l, i || 0); }, step: step, loading: function () { return loading; }, select: function (id) { select(find(id), true); }, go: go, redraw: draw, on: function () { return !!C; } };
+      tick: tick, openMap: openMap, closeMap: closeMap, mapOpen: function () { return open; }, riding: function () { return !!ride; }, ride: function () { return ride; }, skip: skip, film: showFilm, place: place, board: function (id, i) { var l = MT.lifts.filter(function (q) { return q.id === id; })[0]; if (l) board(l, i || 0); }, step: step, loading: function () { return loading; }, select: function (id) { select(find(id), true); }, go: go, redraw: draw, on: function () { return !!C; } };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -39607,12 +39849,12 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   function num(n) { return Math.round(n).toLocaleString('en-US'); }
 
   // ------------------------------------------------------------------ settings (one place, kept by the page)
-  var SET = { tod: 'live', sky: 'live', sound: '1', haptics: '1', hints: '0', quality: 'auto', lefty: '0', btn: 'm', zoom: '0', trail: '1', crew: '1' }; // zoom: the camera's auto zoom (trick framing in the air, wider lens with speed), off unless the player turns it on
-  var SET_OK = { tod: ['live', 'dawn', 'midday', 'golden', 'night'], sky: ['live', 'clear', 'snow'], sound: ['1', '0'], haptics: ['1', '0'], hints: ['1', '0'], quality: ['auto', 'high', 'low'], lefty: ['0', '1'], btn: ['s', 'm', 'l'], zoom: ['1', '0'], trail: ['0', '1'], crew: ['1', '0'] };
+  var SET = { tod: 'live', sky: 'live', sound: '1', haptics: '1', hints: '0', quality: 'auto', lefty: '0', btn: 'm', zoom: '0', trail: '1', crew: '1', film: '1' }; // zoom: the camera's auto zoom (trick framing in the air, wider lens with speed), off unless the player turns it on
+  var SET_OK = { tod: ['live', 'dawn', 'midday', 'golden', 'night'], sky: ['live', 'clear', 'snow'], sound: ['1', '0'], haptics: ['1', '0'], hints: ['1', '0'], quality: ['auto', 'high', 'low'], lefty: ['0', '1'], btn: ['s', 'm', 'l'], zoom: ['1', '0'], trail: ['0', '1'], crew: ['1', '0'], film: ['1', '0'] };
   var TOD = { dawn: 6.6, midday: 12.5, golden: 17.7, night: 23 }, BTN = { s: 0.86, m: 1, l: 1.14 };
   function loadSettings() {
     for (var k in SET_OK) { var v = store('parklaps.' + k); if (v !== null && SET_OK[k].indexOf(v) >= 0) SET[k] = v; }
-    SET.sound = SET.sound === '1'; SET.haptics = SET.haptics === '1'; SET.hints = SET.hints === '1'; SET.lefty = SET.lefty === '1'; SET.zoom = SET.zoom === '1'; SET.trail = SET.trail === '1'; SET.crew = SET.crew === '1';
+    SET.sound = SET.sound === '1'; SET.haptics = SET.haptics === '1'; SET.hints = SET.hints === '1'; SET.lefty = SET.lefty === '1'; SET.zoom = SET.zoom === '1'; SET.trail = SET.trail === '1'; SET.crew = SET.crew === '1'; SET.film = SET.film === '1';
   }
   function setVal(k) { var v = SET[k]; return v === true ? '1' : v === false ? '0' : v; }
   function applySettings(changed) {
@@ -40130,7 +40372,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   }
   function setSetting(k, v) {
     if (!SET_OK[k] || SET_OK[k].indexOf(v) < 0) return;
-    store('parklaps.' + k, v); SET[k] = k === 'sound' || k === 'haptics' || k === 'hints' || k === 'lefty' || k === 'zoom' || k === 'trail' || k === 'crew' ? v === '1' : v; // (round 15: zoom was left as the string '0', which is true: turned off in Settings it stayed on until the next launch)
+    store('parklaps.' + k, v); SET[k] = k === 'sound' || k === 'haptics' || k === 'hints' || k === 'lefty' || k === 'zoom' || k === 'trail' || k === 'crew' || k === 'film' ? v === '1' : v; // (round 15: zoom was left as the string '0', which is true: turned off in Settings it stayed on until the next launch)
     applySettings(k); if (k === 'haptics') buzz(20);
   }
   function hintsOn() { return SET.hints; }
@@ -40306,7 +40548,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   // is ridden), the trail map (in place of the mountain tools button) and the lap.
   var mtn = null;
   function bindMountain() {
-    mtn = PARK.createMountainUI({ crew: function () { return crewNow(); }, trailOn: function () { return !!SET.trail; }, THREE: THREE, camera: camera, holder: holder, input: input, get skier() { return skier; }, sim: function () { return sim; }, world: function () { return world; }, view: function () { return world.view || {}; },
+    mtn = PARK.createMountainUI({ boarded: function () { if (rp16) rp16.boarded(); }, ready: function () { return SET.film && rp16 ? rp16.ready() : -1; }, film: function (lap, done) { return !!rp16 && rp16.film(lap, done); }, fresh: function () { if (rp16) rp16.fresh(); }, crew: function () { return crewNow(); }, trailOn: function () { return !!SET.trail; }, THREE: THREE, camera: camera, holder: holder, input: input, get skier() { return skier; }, sim: function () { return sim; }, world: function () { return world; }, view: function () { return world.view || {}; },
       setMode: setMode, pause: function (p) { releaseTouches(); paused = !!p; if (audio.ctx) { try { p ? audio.ctx.suspend() : audio.ctx.resume(); } catch (e) {} } }, note: note, blink: blink, tap: tap, esc: esc, num: num, buzz: buzz, setFov: setFov, touch: function () { return touchMode; },
       place: placeSkier, resetCam: function (v) { cam.init = false; zoneNow = ''; try { updateCamera(0, v, null); } catch (e) {} cam.init = false; },
       started: function () { if (!started) startRun(true); if (sim.state.run === 'ready') input.go = false; },
@@ -40362,6 +40604,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     setPaused(false); pushBoard(true);
   }
   function setPaused(p) {
+    if (p && rp16 && rp16.showing) rp16.close();   // (round 24: a film is not held: he comes back to the lift)
     paused = p;
     if (p && started && sheetNow === null) { $('btnRestart').hidden = !!(comp && comp.room && comp.room()); /* (round 15M) a room contest run cannot be restarted: one try, as at a real contest */ $('btnSame2').hidden = !isRandom(); $('btnTools2').hidden = !isOpen(); setText('btnParks2', heliSkiing() ? 'Leave the heli' : 'Parks'); setText('btnRestart', onMtn() ? 'Back to the summit' : 'Restart run'); setText('pausePark', (course.name || 'Paused') + (compInfo && compInfo.title ? ' · ' + compInfo.title : '') + ' · paused'); showSheet('pause'); }
     else if (!p && sheetNow === 'pause') showSheet(null);
@@ -40614,6 +40857,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     try {
       rp16 = PARK.createReplay({ THREE: THREE, renderer: renderer, scene: scene, camera: camera, ring: ring, tap: tap, num: num, placeSkier: placeSkier,
         get: function () { return { skier: skier, world: world, course: course, sim: sim, gear: gear, parkId: parkId, seed: seedNow, hour: clock.h, started: started && !(sheetNow === 'card'), heli: !!heli }; },
+        crew: function () { return crewO && onMtn() ? { mates: crewO.brain.mates, view: crewO.view } : null; },
+        holder: holder, audio: function () { return SET.sound && audio.ctx && audio.master ? audio : null; }, land: function () { buzz(14); if (SET.sound && audio.pool) sndLand(audio, audio.ctx.currentTime, 0.8, 0.3); },
         loadPark: function (id, seed) { loadPark(id, seed ? { seed: seed } : undefined); },
         showGear: function (g) { if (skier.setGear) skier.setGear(g || gear); },
         restore: function (ringWas) { cam.init = false; viewOff = ''; camera.up.set(0, 1, 0); var v = sim.view(skier.pivotY); if (skier.snap) skier.snap(v.pose); placeSkier(sim.view(skier.pivotY)); ring.visible = !!ringWas; } });
@@ -41452,7 +41697,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   function frame(dt, forced) {
     if (mtn && mtn.loading()) { mtn.step(forced ? 1e4 : 24); if (mtn.loading()) return; driveTime(0); cam.init = false; updateCamera(dt, sim.view(skier.pivotY), null); world.prewarm(camera); }
     if (crewO && (!onMtn() || crewO.course !== course)) crewDrop();
-    if (rp16 && rp16.on) { if (crewO) crewO.view.hide(); rp16.frame(dt); return; } // (round 16) the replay viewer has the picture: the ride behind it waits
+    if (rp16 && rp16.on) { if (crewO && !rp16.showing) crewO.view.hide(); rp16.frame(dt); return; } // (round 16) the replay viewer has the picture: the ride behind it waits
     readInput();
     if (lockerOn) { if (crewO) crewO.view.hide(); frameLocker(dt); return; }
     if (extMode && extMode.frame) { // a mode that drives input, camera and HUD itself (frozen behind a drawer); returning false hands the frame back to the ride
