@@ -30048,19 +30048,24 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
   };
 
   var PART_VS = [
-    'attribute vec3 iPos; attribute vec2 iSA; attribute float iR; attribute vec4 iG; varying float vG; uniform float bias; uniform vec3 camR; varying vec2 vUv; varying float vA; varying float vD; varying float vR;',
+    'attribute vec3 iPos; attribute vec2 iSA; attribute float iR; attribute vec4 iG; varying float vG; uniform float bias; uniform vec3 camR; uniform vec4 rid; varying vec4 vS; varying vec4 vK; varying vec2 vUv; varying float vA; varying float vD; varying float vR;',
     'void main() {',
-    '  vec4 mv = modelViewMatrix * vec4(iPos, 1.0); mv.xy += position.xy * iSA.x; vUv = position.xy; vA = iSA.y; vD = -mv.z; vR = iR;',
+    '  vec4 mv = modelViewMatrix * vec4(iPos, 1.0); mv.xy += position.xy * iSA.x; vUv = position.xy; vA = abs(iSA.y); vD = -mv.z; vR = iR;',
     '  float bz = min(iSA.x * 1.3, -mv.z * 0.5);',
     '  vec3 gn = mat3(modelViewMatrix) * iG.xyz; vG = bias > 0.5 ? (dot(iG.xyz, iPos) - iG.w + dot(gn, vec3(position.xy * iSA.x, bz))) / max(iSA.x, 0.02) : 9.0;',   // (how high this corner of the puff stands over the snow it was thrown from, in puff sizes: below that the snow would cut it off along a straight line, so it thins out to nothing before)
+    // (the Mountain) the player is never lost in snow: seen from the lens, a puff in front of him clears round his body (rid: his feet, and his height): one of his own round his chest and head, somebody
+    // else's round all of him, and the more the nearer it is to him. vS: this corner and how far off he is; vK: the two ends of his body, as the lens sees them
+    '  vS = vec4(0.0); vK = vec4(0.0); if (bias > 0.5 && rid.w > 0.0) { float own = step(0.0, iSA.y); vec4 a = modelViewMatrix * vec4(rid.xyz + vec3(0.0, mix(0.1, 0.42 * rid.w, own), 0.0), 1.0), b = modelViewMatrix * vec4(rid.xyz + vec3(0.0, rid.w, 0.0), 1.0);',
+    '    if (a.z < -0.5 && b.z < -0.5) { float front = smoothstep(-2.0, -0.6, mv.z + bz - a.z); vS = vec4(mv.xy / mv.z * b.z, own > 0.5 ? front : 2.0 * front, 0.0); vK = vec4(a.xy / a.z * b.z, b.xy); if (own < 0.5) vA *= mix(1.0, 0.25 + 0.75 * smoothstep(1.2, 4.5, distance(iPos, rid.xyz + vec3(0.0, 0.9, 0.0)) - 0.5 * iSA.x), front); } }',
     '  gl_Position = projectionMatrix * mv; vec4 nr = projectionMatrix * vec4(mv.xy, mv.z + bz * bias, 1.0); gl_Position.z = nr.z / nr.w * gl_Position.w;',   // (the Mountain, bias 1: a puff is a ball, not a card: its front counts, so the snow behind and under it does not cut it off along a line)
     '}'].join('\n');
   var PART_FS = [
-    'uniform vec3 litCol; uniform vec3 shadeCol; uniform vec3 fogCol; uniform float fogK; uniform sampler2D tF; uniform float torn; uniform float den; varying vec2 vUv; varying float vA; varying float vD; varying float vR; varying float vG;',
+    'uniform vec3 litCol; uniform vec3 shadeCol; uniform vec3 fogCol; uniform float fogK; uniform sampler2D tF; uniform float torn; uniform float den; varying vec4 vS; varying vec4 vK; varying vec2 vUv; varying float vA; varying float vD; varying float vR; varying float vG;',
     'void main() {',
     '  float r2 = dot(vUv, vUv); if (r2 > 1.0) discard;',
     '  float a = vA * (1.0 - r2) * (1.0 - r2) * smoothstep(1.5, 7.0, vD) * smoothstep(0.02, 0.75, vG);',   // (thinned close to the eye: the camera never sits in a white-out)
     '  float lt = 0.55 + 0.45 * vUv.y; if (torn > 0.5) { float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * vUv; vec4 n = texture2D(tF, q * 0.085 + vec2(vR * 7.3, vR * 3.1)), n2 = texture2D(tF, q * 0.31 + vec2(vR * 2.7, vR * 9.1)); float e = 0.62 * n.r + 0.38 * n2.r; a *= 2.0 * smoothstep(0.36, 0.72, e + 0.20 * (1.0 - r2)); a = min(a, 0.92) * den; lt = clamp(lt * 0.95 + (n.g - 0.5) * 1.3, 0.0, 1.0); }',   // (the Mountain: a cloud of snow is torn and lumpy, not a disc)
+    '  if (vS.z > 0.0) { vec2 ab = vK.zw - vK.xy, ap = vS.xy - vK.xy; float d = length(ap - ab * clamp(dot(ap, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0)); a *= vS.z > 1.0 ? mix(1.0, 0.04 + 0.96 * smoothstep(0.45, 1.7, d), vS.z * 0.5) : mix(1.0, 0.05 + 0.95 * smoothstep(0.36, 1.05, d), vS.z); }',
     '  vec3 c = mix(shadeCol, litCol, lt);',
     '  c = mix(c, fogCol, 1.0 - exp(-vD * fogK));',
     '  gl_FragColor = vec4(c, a);',
@@ -30317,16 +30322,17 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     var pG = new Float32Array(NP * 4), aG = new THREE.InstancedBufferAttribute(pG, 4), gP = [0, 1, 0, -1e6], lampK = 1; aG.usage = THREE.DynamicDrawUsage; pg.setAttribute('iG', aG);
     var aPos = new THREE.InstancedBufferAttribute(pPos, 3), aSA = new THREE.InstancedBufferAttribute(pSA, 2); aPos.usage = aSA.usage = THREE.DynamicDrawUsage; pg.setAttribute('iPos', aPos); pg.setAttribute('iSA', aSA);
     var aR = new THREE.InstancedBufferAttribute(new Float32Array(NP), 1); for (var iR = 0; iR < NP; iR++) aR.setX(iR, rnd()); pg.setAttribute('iR', aR);
-    var pU = { tF: U.tF, torn: { value: U.fresh ? 1 : 0 }, den: { value: 1 }, bias: { value: U.fresh ? 1 : 0 }, camR: U.camR, litCol: { value: new THREE.Vector3(1, 1, 1) }, shadeCol: { value: new THREE.Vector3(0.6, 0.7, 0.9) }, fogCol: U.fogCol, fogK: U.fogK };
+    var pU = { rid: { value: new THREE.Vector4(0, 0, 0, 0) }, tF: U.tF, torn: { value: U.fresh ? 1 : 0 }, den: { value: 1 }, bias: { value: U.fresh ? 1 : 0 }, camR: U.camR, litCol: { value: new THREE.Vector3(1, 1, 1) }, shadeCol: { value: new THREE.Vector3(0.6, 0.7, 0.9) }, fogCol: U.fogCol, fogK: U.fogK };
     var pMesh = new THREE.Mesh(pg, new THREE.ShaderMaterial({ vertexShader: PART_VS, fragmentShader: PART_FS, uniforms: pU, transparent: true, depthWrite: false })); pMesh.frustumCulled = false; pMesh.renderOrder = 6; rangeG.add(pMesh);
-    var px = new Float32Array(NP), py = new Float32Array(NP), pz = new Float32Array(NP), vx = new Float32Array(NP), vy = new Float32Array(NP), vz = new Float32Array(NP), age = new Float32Array(NP), life = new Float32Array(NP), s0 = new Float32Array(NP), s1 = new Float32Array(NP), al = new Float32Array(NP), grav = new Float32Array(NP), drag = new Float32Array(NP), next = 0, alive = 0;
+    var px = new Float32Array(NP), py = new Float32Array(NP), pz = new Float32Array(NP), vx = new Float32Array(NP), vy = new Float32Array(NP), vz = new Float32Array(NP), age = new Float32Array(NP), life = new Float32Array(NP), s0 = new Float32Array(NP), s1 = new Float32Array(NP), al = new Float32Array(NP), grav = new Float32Array(NP), drag = new Float32Array(NP), his = new Int8Array(NP), mine = 1, next = 0, alive = 0;
     function emit(X, Y, Z, VX, VY, VZ, lf, sz0, sz1, a, g, dr) {
       var i = next; next = (next + 1) % NP;
-      px[i] = X; py[i] = Y; pz[i] = Z; vx[i] = VX; vy[i] = VY; vz[i] = VZ; age[i] = 0; life[i] = lf; s0[i] = sz0; s1[i] = sz1; al[i] = a; grav[i] = g; drag[i] = dr; i *= 4; pG[i] = gP[0]; pG[i + 1] = gP[1]; pG[i + 2] = gP[2]; pG[i + 3] = gP[3]; aG.needsUpdate = true;
+      px[i] = X; py[i] = Y; pz[i] = Z; vx[i] = VX; vy[i] = VY; vz[i] = VZ; age[i] = 0; life[i] = lf; s0[i] = sz0; s1[i] = sz1; al[i] = a; grav[i] = g; drag[i] = dr; his[i] = mine; i *= 4; pG[i] = gP[0]; pG[i + 1] = gP[1]; pG[i + 2] = gP[2]; pG[i + 3] = gP[3]; aG.needsUpdate = true;
     }
     function rnd() { return Math.random(); }
     function ground(X, Z) { if (!U.fresh) return; var n = R.normal(X, Z, 1.2); gP[0] = n[0]; gP[1] = n[1]; gP[2] = n[2]; if (R.groom) lampK += (0.19 + 0.81 * R.groom(X, Z) - lampK) * 0.15; gP[3] = n[0] * X + n[1] * (R.H(X, Z) + (view.lift || 0)) + n[2] * Z; }   // (the plane of the snow under what is thrown next)
-    function sprayR(X, Y, Z, VX, VY, VZ, amount, kind) {
+    function sprayR(X, Y, Z, VX, VY, VZ, amount, kind, own) { mine = own ? 1 : -1; puffs(X, Y, Z, VX, VY, VZ, amount, kind); mine = 1; }
+    function puffs(X, Y, Z, VX, VY, VZ, amount, kind) {
       var pow = kind === 'powder', n = Math.round((pow ? 3 : 2) + amount * (pow ? 9 : 6)), i, sp = Math.sqrt(VX * VX + VY * VY + VZ * VZ) + 0.5; ground(X, Z);
       if (U.fresh && pow) { // the Mountain: a plume of many small torn puffs off the skis, thinning as it hangs, and the clods and grains that fall out of it
         n = Math.round(4 + amount * 13); for (i = 0; i < n; i++) emit(X + (rnd() - 0.5) * 0.7, Y + 0.05 + rnd() * 0.3, Z + (rnd() - 0.5) * 0.7, VX * (0.35 + 0.95 * rnd()) + (rnd() - 0.5) * sp * 0.4, VY * (0.4 + 1.0 * rnd()) + 0.4, VZ * (0.35 + 0.95 * rnd()) + (rnd() - 0.5) * sp * 0.4, 0.6 + rnd() * 1.1, 0.12 + 0.2 * amount, 0.55 + (0.5 + 1.7 * amount) * rnd(), 0.34 + 0.34 * rnd(), 2.4, 1.8);
@@ -30338,9 +30344,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     }
     var sluffs = [], sluffT = 0, sprayC = new THREE.Vector3();
     function sluff(X, Z, strength) { if (sluffs.length >= (view.low ? 3 : 5)) return; sluffs.push({ X: X, Z: Z, v: 1.5, t: 0, life: 6 + 6 * strength, k: strength, dx: 0, dz: 0 }); }
-    function spray(pos, vel, amount, kind) { // scene coordinates, as the page calls it
+    function spray(pos, vel, amount, kind, other) { // scene coordinates, as the page calls it (other: thrown by somebody else than the player)
       view.toRange(pos[0], pos[1], pos[2], tR); view.dirToRange(vel[0], vel[1], vel[2], tD);
-      sprayR(tR[0], tR[1], tR[2], tD[0], tD[1], tD[2], clamp(amount, 0, 1), kind);
+      sprayR(tR[0], tR[1], tR[2], tD[0], tD[1], tD[2], clamp(amount, 0, 1), kind, !other);
       // a turn on a steep face sets the loose snow running: sluff, down the fall line (on a maritime face nearly every turn does)
       if (amount > 0.2 && (kind === 'powder' || kind === 'carve' || kind === 'brake') && clock - sluffT > 1.6) { var f = R.fall(tR[0], tR[2], 4); if (f[2] > 36 * DEG) { sluffT = clock; var sd = tD[0] * f[1] - tD[2] * f[0] > 0 ? 1 : -1; sluff(tR[0] + f[1] * sd * 2.5, tR[2] - f[0] * sd * 2.5, clamp((f[2] / DEG - 34) / 16, 0.2, 1) * amount); } }   // (set off from the outside of the turn: it runs beside the rider)
     }
@@ -30356,7 +30362,8 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         emit(X + c * r, y + 0.15, Z + s * r, c * sp - s * 3, 0.8 + 2.6 * rnd() * k, s * sp + c * 3, 1.0 + 1.5 * rnd(), 1.4, 4.5 + 6 * rnd(), 0.24 + 0.28 * k, -0.4, 0.9); }
     }
     var clock = 0;
-    function stepParticles(dt) {
+    function stepParticles(dt, focus) {
+      if (U.fresh && focus) { view.toRange(focus[0], focus[1], focus[2], tR); f = R.H(tR[0], tR[2]); pU.rid.value.set(tR[0], tR[1] - f > 0.45 ? tR[1] - 0.9 : f, tR[2], tR[1] - f > 0.45 ? 2.2 : 1.8); }
       var i, k, f, e, n = 0, sI, lit = U.sunCol.value, amb = U.ambCol.value;
       clock += dt;
       pU.litCol.value.set(Math.min(1, 0.93 * (lit.x * 0.75 + amb.x)), Math.min(1, 0.95 * (lit.y * 0.75 + amb.y)), Math.min(1, 0.98 * (lit.z * 0.75 + amb.z))); pU.shadeCol.value.set(0.9 * (lit.x * 0.2 + amb.x), 0.9 * (lit.y * 0.2 + amb.y), 0.9 * (lit.z * 0.2 + amb.z));
@@ -30370,8 +30377,9 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         e.v = clamp(e.v + (9.81 * Math.sin(f[2]) * 0.55 - 0.012 * e.v * e.v - 1.6) * dt, 0, 19); e.X += e.dx / k * e.v * Math.cos(f[2]) * dt; e.Z += e.dz / k * e.v * Math.cos(f[2]) * dt;
         if (e.t > e.life || e.v < 0.6 || R.rock(e.X, e.Z) > 0.6) { sluffs.splice(sI, 1); continue; }
         var grow = Math.min(1, e.t / 2.5), cnt = (view.low ? 14 : 26) * dt * (0.4 + 0.6 * grow), y = R.H(e.X, e.Z); if (cnt > 0) ground(e.X, e.Z);
-        cnt = Math.floor(cnt) + (rnd() < cnt - Math.floor(cnt) ? 1 : 0);
+        cnt = Math.floor(cnt) + (rnd() < cnt - Math.floor(cnt) ? 1 : 0); mine = -1;
         for (i = 0; i < cnt; i++) emit(e.X + (rnd() - 0.5) * (1.5 + 3.5 * grow), y + 0.15, e.Z + (rnd() - 0.5) * (1.5 + 3.5 * grow), e.dx / k * e.v * 0.8, 0.2 + rnd() * 0.6, e.dz / k * e.v * 0.8, 0.6 + rnd() * 0.7, 0.6 + 0.6 * grow, 1.6 + 2.2 * grow * e.k, 0.18 + 0.14 * e.k, 1.6, 0.8);
+        mine = 1;
       }
       for (i = 0; i < NP; i++) {
         if (life[i] <= 0) { pSA[i * 2] = 0; pSA[i * 2 + 1] = 0; continue; }
@@ -30379,7 +30387,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
         k = Math.exp(-drag[i] * dt); vx[i] *= k; vz[i] *= k; vy[i] = vy[i] * k - grav[i] * dt;
         px[i] += vx[i] * dt; py[i] += vy[i] * dt; pz[i] += vz[i] * dt;
         f = age[i] / life[i];
-        pPos[i * 3] = px[i]; pPos[i * 3 + 1] = py[i]; pPos[i * 3 + 2] = pz[i]; pSA[i * 2] = s0[i] + (s1[i] - s0[i]) * Math.sqrt(f); pSA[i * 2 + 1] = al[i] * (1 - f) * Math.min(1, f * 12); n++;
+        pPos[i * 3] = px[i]; pPos[i * 3 + 1] = py[i]; pPos[i * 3 + 2] = pz[i]; pSA[i * 2] = s0[i] + (s1[i] - s0[i]) * Math.sqrt(f); pSA[i * 2 + 1] = al[i] * (1 - f) * Math.min(1, f * 12) * his[i]; n++;
       }
       alive = n; aPos.needsUpdate = true; aSA.needsUpdate = true; pMesh.visible = n > 0; pg.instanceCount = NP;
     }
@@ -30806,7 +30814,7 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     view.slideSlots = slots;
     view.hooks.push(function (dt, camera, focus) { slideFx(dt, camera, focus); });
 
-    view.hooks.push(function (dt) { stepParticles(dt); shipShadow(); });
+    view.puffs = { mesh: pMesh, u: pU, sa: pSA, his: his }; view.hooks.push(function (dt, cam, focus) { stepParticles(dt, focus); shipShadow(); });
     view.ship = ship; view.setShip = setShip; view.hideShip = function () { shipS.on = false; ship.group.visible = false; shShip.mesh.visible = false; };
     view.shadow = shadow; view.spray = spray; view.sprayR = sprayR; view.burst = burst; view.track = track; view.trackR = trackR; view.guestTrack = guestTrack; view.guest = guest; view.guestR = guestR; view.trackTris = function () { return (tFull ? NT : tN) * 2; }; view.snowOn = snowOn; view.propMaterial = propMaterial; view.wash = wash; view.sluff = sluff; view.ring = ring; view.props = props; view.setWind = setWind;
     view.trackLog = trackLog; view.breakTrack = function () { tLast = null; }; view.fxStats = function () { return { particles: alive, trackSegs: tFull ? NT : tN, trackVerts: tV, sluffs: sluffs.length }; };
@@ -37682,10 +37690,10 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
     function snow(q, W) { // what he throws up and the line he leaves
       var m = q.m, st = m.sim.state, sp = m.speed, vw = W.view, ground = st.mode === 'ground', deep = st.sinkD || 0; if (vw && vw.guest) vw.guest(q.trk, st.pos[0], st.pos[2], st.heading, ground && sp > 0.6, deep, m.gear.discipline === 'snowboard');
       if (!W.spray || q.d > 70) { q.pm = st.mode; return; } var h = Math.sqrt(st.vel[0] * st.vel[0] + st.vel[2] * st.vel[2]) || 1, tx = st.vel[0] / h, tz = st.vel[2] / h, dt = m.len;
-      if (q.pm === 'air' && ground && sp > 3) { vel[0] = st.vel[0] * 0.25; vel[1] = 2.4; vel[2] = st.vel[2] * 0.25; W.spray(st.pos, vel, deep > 0.1 ? 0.55 : 0.4, deep > 0.1 ? 'powder' : 'land'); }
+      if (q.pm === 'air' && ground && sp > 3) { vel[0] = st.vel[0] * 0.25; vel[1] = 2.4; vel[2] = st.vel[2] * 0.25; W.spray(st.pos, vel, deep > 0.1 ? 0.55 : 0.4, deep > 0.1 ? 'powder' : 'land', true); }
       else if (ground && sp > 3) { var lg = (st.latS || 0) / 9.81, s = lg > 0 ? 1 : -1, b = st.brake || 0, k;
-        if (deep > 0.07) { k = clamp(Math.abs(lg) / 0.5, 0, 1); if (Math.random() < dt * (2.5 + 22 * k + 14 * b)) { vel[0] = tx * sp * 0.2 - tz * s * (1.5 + 5 * k); vel[1] = 0.8 + 1.4 * k + 2 * deep; vel[2] = tz * sp * 0.2 + tx * s * (1.5 + 5 * k); W.spray(st.pos, vel, clamp(0.08 + 0.45 * k + 0.5 * deep * k, 0, 0.5), 'powder'); } }
-        else { k = clamp((Math.abs(lg) - 0.22) / 0.55, 0, 1); if (k > 0 && Math.random() < k * dt * 40) { vel[0] = tx * sp * 0.25 - tz * s * (1.5 + 3 * k); vel[1] = 0.9 + k; vel[2] = tz * sp * 0.25 + tx * s * (1.5 + 3 * k); W.spray(st.pos, vel, 0.2 + 0.4 * k, 'carve'); } if (b > 0.15 && Math.random() < b * dt * 40) { vel[0] = tx * sp * 0.5; vel[1] = 1.4; vel[2] = tz * sp * 0.5; W.spray(st.pos, vel, 0.3 + 0.3 * b, 'brake'); } } }
+        if (deep > 0.07) { k = clamp(Math.abs(lg) / 0.5, 0, 1); if (Math.random() < dt * (2.5 + 22 * k + 14 * b)) { vel[0] = tx * sp * 0.2 - tz * s * (1.5 + 5 * k); vel[1] = 0.8 + 1.4 * k + 2 * deep; vel[2] = tz * sp * 0.2 + tx * s * (1.5 + 5 * k); W.spray(st.pos, vel, clamp(0.08 + 0.45 * k + 0.5 * deep * k, 0, 0.5), 'powder', true); } }
+        else { k = clamp((Math.abs(lg) - 0.22) / 0.55, 0, 1); if (k > 0 && Math.random() < k * dt * 40) { vel[0] = tx * sp * 0.25 - tz * s * (1.5 + 3 * k); vel[1] = 0.9 + k; vel[2] = tz * sp * 0.25 + tx * s * (1.5 + 3 * k); W.spray(st.pos, vel, 0.2 + 0.4 * k, 'carve', true); } if (b > 0.15 && Math.random() < b * dt * 40) { vel[0] = tx * sp * 0.5; vel[1] = 1.4; vel[2] = tz * sp * 0.5; W.spray(st.pos, vel, 0.3 + 0.3 * b, 'brake', true); } } }
       q.pm = st.mode;
     }
     var api = { hoots: 0, rigs: V, tag: function () { return tag && tag.visible ? { text: txt, a: tagA, p: tag.position, s: tag.scale } : null; },
@@ -38947,13 +38955,13 @@ body.rp16on .sheet, body.rp16on #hud, body.rp16on #touch, body.rp16on #ride, bod
       var tx = vx / vh, tz = vz / vh, latG = Math.tan(Math.min(1.2, Math.abs(P.edge || 0)) / 1.15), sw = P['switch'] ? -1 : 1, out = -(P.lean || 0) * sw > 0 ? 1 : -1, sink = (P.powder || 0) * 0.3, br = P.brake || 0, R = Math.random;
       if (sink > 0.07 && sp > 2.5) {
         var turn = clamp(latG / 0.5, 0, 1);
-        if (R() < dt * 0.7 * (2.5 + 24 * turn + 14 * br)) W.spray([s.p[0] - tx * 0.9, s.p[1], s.p[2] - tz * 0.9], [tx * sp * 0.2 - tz * out * (1.5 + 5 * turn), 0.8 + 1.4 * turn + 2 * sink, tz * sp * 0.2 + tx * out * (1.5 + 5 * turn)], clamp(0.08 + 0.45 * turn + 0.5 * sink * (turn + br), 0, 0.56), 'powder');
+        if (R() < dt * 0.7 * (2.5 + 24 * turn + 14 * br)) W.spray([s.p[0] - tx * 0.9, s.p[1], s.p[2] - tz * 0.9], [tx * sp * 0.2 - tz * out * (1.5 + 5 * turn), 0.8 + 1.4 * turn + 2 * sink, tz * sp * 0.2 + tx * out * (1.5 + 5 * turn)], clamp(0.08 + 0.45 * turn + 0.5 * sink * (turn + br), 0, 0.56), 'powder', true);
       } else if (sp > 3.5) {
         var carve = clamp((latG - 0.22) / 0.55, 0, 1);
-        if (carve > 0 && R() < carve * dt * 35) W.spray(s.p, [tx * sp * 0.25 - tz * out * (1.5 + 3 * carve), 0.9 + carve, tz * sp * 0.25 + tx * out * (1.5 + 3 * carve)], 0.2 + 0.4 * carve, 'carve');
+        if (carve > 0 && R() < carve * dt * 35) W.spray(s.p, [tx * sp * 0.25 - tz * out * (1.5 + 3 * carve), 0.9 + carve, tz * sp * 0.25 + tx * out * (1.5 + 3 * carve)], 0.2 + 0.4 * carve, 'carve', true);
         var stop = P.stop || 0;
-        if (stop > 0.3 && R() < dt * 30 * stop) W.spray([s.p[0] + tx * 0.35, s.p[1], s.p[2] + tz * 0.35], [tx * sp * 0.55 + (R() - 0.5) * 2.2, 1.3 + 1.2 * R() + 0.04 * sp, tz * sp * 0.55 + (R() - 0.5) * 2.2], 0.25 + 0.4 * clamp(sp / 18, 0.2, 1), 'brake');
-        else if (br > 0.15 && R() < br * dt * 40) W.spray(s.p, [tx * sp * 0.5 + (R() - 0.5) * 3, 1.4, tz * sp * 0.5], 0.3 + 0.4 * br, 'brake');
+        if (stop > 0.3 && R() < dt * 30 * stop) W.spray([s.p[0] + tx * 0.35, s.p[1], s.p[2] + tz * 0.35], [tx * sp * 0.55 + (R() - 0.5) * 2.2, 1.3 + 1.2 * R() + 0.04 * sp, tz * sp * 0.55 + (R() - 0.5) * 2.2], 0.25 + 0.4 * clamp(sp / 18, 0.2, 1), 'brake', true);
+        else if (br > 0.15 && R() < br * dt * 40) W.spray(s.p, [tx * sp * 0.5 + (R() - 0.5) * 3, 1.4, tz * sp * 0.5], 0.3 + 0.4 * br, 'brake', true);
       }
     }
 
